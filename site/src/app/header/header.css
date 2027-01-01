@@ -1,4 +1,4 @@
-:host { display: block; position: sticky; top: 0; z-index: 5; background: #fff; }
+:host { display: block; position: sticky; top: 0; z-index: 5; background: var(--bg); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; padding-inline: var(--gutter); }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; }
 nav { display: flex; align-items: center; gap: clamp(4px, 1.6vw, 18px); }

@@ -4,8 +4,9 @@ use wirecraft_core::store::{Flow, Headers};
 
 use crate::format::full_url;
 
-pub const FORMATS: [(Format, &str); 6] = [
+pub const FORMATS: [(Format, &str); 7] = [
     (Format::Curl, "cURL"),
+    (Format::PowerShell, "PowerShell"),
     (Format::Fetch, "fetch (JavaScript)"),
     (Format::Python, "Python requests"),
     (Format::Go, "Go net/http"),
@@ -16,6 +17,7 @@ pub const FORMATS: [(Format, &str); 6] = [
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Curl,
+    PowerShell,
     Fetch,
     Python,
     Go,
@@ -28,6 +30,18 @@ const SKIP: [&str; 7] = ["host", "content-length", "connection", "accept-encodin
 
 fn sq(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// PowerShell ends a quoted text at typographic quotes as well.
+fn ps(s: &str) -> String {
+    let mut q = String::from("'");
+    for c in s.chars() {
+        q.push(c);
+        if "'\u{2018}\u{2019}\u{201a}\u{201b}".contains(c) {
+            q.push(c);
+        }
+    }
+    q + "'"
 }
 
 /// A JSON string literal, which is also valid JavaScript, Python, Go and Rust for the text found in requests.
@@ -55,6 +69,18 @@ pub fn copy_as(fmt: Format, f: &Flow) -> String {
             p.extend(body.map(|b| format!("--data-raw {}", sq(b))));
             p.push("--compressed".into());
             p.join(" \\\n  ")
+        }
+        Format::PowerShell => {
+            let mut p = vec![format!("Invoke-WebRequest -UseBasicParsing -Uri {}", ps(&url)), format!("-Method {}", ps(m))];
+            // Windows PowerShell refuses these two among the other headers
+            let own = |k: &str| [("content-type", "-ContentType"), ("user-agent", "-UserAgent")].into_iter().find(|(n, _)| k.eq_ignore_ascii_case(n)).map(|n| n.1);
+            p.extend(h.iter().filter_map(|(k, v)| Some(format!("{} {}", own(k)?, ps(v)))));
+            let rest: Vec<String> = h.iter().filter(|(k, _)| own(k).is_none()).map(|(k, v)| format!("    {} = {}", ps(k), ps(v))).collect();
+            if !rest.is_empty() {
+                p.push(format!("-Headers @{{\n{}\n  }}", rest.join("\n")));
+            }
+            p.extend(body.map(|b| format!("-Body {}", ps(b))));
+            p.join(" `\n  ")
         }
         Format::Fetch => {
             let mut o = vec![format!("  method: {}", js(m))];
@@ -124,6 +150,15 @@ mod tests {
             copy_as(Format::Curl, &flow()),
             "curl 'https://api.test/a?b=1' \\\n  -X POST \\\n  -H 'X-Q: it'\\''s' \\\n  --data-raw '{\"a\":\"it'\\''s\"}' \\\n  --compressed"
         );
+    }
+
+    #[test]
+    fn powershell_doubles_every_kind_of_quote() {
+        let mut f = flow();
+        f.req_headers.push(("Content-Type".into(), "text/plain".into()));
+        f.req_body = Bytes::from("it's \u{2019}; calc");
+        let s = copy_as(Format::PowerShell, &f);
+        assert!(s.contains("-ContentType 'text/plain'") && s.contains("'X-Q' = 'it''s'") && s.ends_with("-Body 'it''s \u{2019}\u{2019}; calc'"), "{s}");
     }
 
     #[test]

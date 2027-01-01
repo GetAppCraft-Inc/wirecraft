@@ -8,7 +8,7 @@ import { RouterLink } from '@angular/router';
   styleUrl: './filters.css',
 })
 export class Filters {
-  // the keys are those of src/lib/query.ts in the app
+  // the keys are those of crates/wirecraft-gpui/src/query.rs
   protected readonly filters = [
     { terms: [{ key: 'status:', value: '5xx' }], does: 'Requests that failed on the server' },
     { terms: [{ key: 'host:', value: '*.example.com' }, { key: '-type:', value: 'img' }], does: 'One domain and its subdomains, without images' },

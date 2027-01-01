@@ -4,8 +4,7 @@ Merge into `main`. When the app changed since the last release, [`pipeline.yml`]
 checks and tests it, builds the Windows and Linux installers, publishes them as a GitHub release and publishes the
 website again, which then shows the new version. **There is no draft to approve: a push to `main` is public.**
 
-Changes to `site/`, `docs/`, `design/`, the earlier Tauri interface (`src/`, `src-tauri/`, `public/`) or the `.md` files in the
-main folder alone don't make a release.
+Changes to `site/`, `docs/`, `design/` or the `.md` files in the main folder alone don't make a release.
 
 ## Versions
 
@@ -14,7 +13,7 @@ the repository don't change. For a bigger step, set a higher version and commit 
 
 ```sh
 cargo xtask version              # prints the version in Cargo.toml
-cargo xtask version set 0.3.0    # Cargo.toml, Cargo.lock, package.json, package-lock.json
+cargo xtask version set 0.3.0    # Cargo.toml and Cargo.lock
 ```
 
 | Change | Version | Example |

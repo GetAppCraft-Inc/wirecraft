@@ -1,0 +1,12 @@
+<section class="band" id="start">
+  <div>
+    <h2>Three steps to your first request</h2>
+    <ol>
+      @for (s of steps; track s.title) {
+        <li><b>{{ s.title }}</b> {{ s.text }}</li>
+      }
+    </ol>
+    <p>Only want one program, or your phone? <a routerLink="/docs/connect">Connect just that</a> or <a routerLink="/docs/phones">scan a code</a>.</p>
+  </div>
+  <img src="img/docs/welcome.webp" width="860" height="480" loading="lazy" alt="WireCraft’s first screen: the proxy is running, a button installs the certificate, and another one sends this computer’s traffic through WireCraft" />
+</section>

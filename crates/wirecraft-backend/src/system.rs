@@ -53,14 +53,18 @@ pub fn os_info() -> OsInfo {
     }
 }
 
-fn run(cmd: &str, args: &[&str]) -> Option<(bool, String)> {
-    let out = Command::new(cmd).args(args).output().ok()?;
+pub(crate) fn run(cmd: &str, args: &[&str]) -> Option<(bool, String)> {
+    let mut cmd = Command::new(cmd);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x0800_0000); // no console window
+    let out = cmd.args(args).output().ok()?;
     let mut s = String::from_utf8_lossy(&out.stdout).into_owned();
     s.push_str(&String::from_utf8_lossy(&out.stderr));
     Some((out.status.success(), s))
 }
 
-fn has(cmd: &str) -> bool {
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub(crate) fn has(cmd: &str) -> bool {
     std::env::var_os("PATH")
         .map(|p| std::env::split_paths(&p).any(|d| d.join(cmd).is_file()))
         .unwrap_or(false)
@@ -84,7 +88,14 @@ fn home() -> PathBuf {
 
 fn firefox_profiles() -> Vec<PathBuf> {
     let mut out = vec![];
-    for base in [home().join(".mozilla/firefox"), home().join("snap/firefox/common/.mozilla/firefox"), home().join(".librewolf")] {
+    let bases = if cfg!(windows) {
+        vec![dirs::config_dir().unwrap_or_default().join("Mozilla/Firefox/Profiles")]
+    } else if cfg!(target_os = "macos") {
+        vec![home().join("Library/Application Support/Firefox/Profiles")]
+    } else {
+        vec![home().join(".mozilla/firefox"), home().join("snap/firefox/common/.mozilla/firefox"), home().join(".librewolf")]
+    };
+    for base in bases {
         if let Ok(rd) = std::fs::read_dir(&base) {
             for e in rd.flatten() {
                 if e.path().join("cert9.db").exists() {
@@ -94,6 +105,47 @@ fn firefox_profiles() -> Vec<PathBuf> {
         }
     }
     out
+}
+
+/// On Windows and macOS Firefox can use the system's certificates, which is simpler than adding one to each profile.
+const ENTERPRISE_ROOTS: &str = "security.enterprise_roots.enabled";
+
+/// What a profile says about that; `user.js` is applied over `prefs.js` at every start.
+fn enterprise_roots(profile: &Path) -> Option<bool> {
+    ["user.js", "prefs.js"].iter().find_map(|f| {
+        let text = std::fs::read_to_string(profile.join(f)).ok()?;
+        text.lines().rev().filter(|l| l.trim_start().starts_with("user_pref(")).find(|l| l.contains(ENTERPRISE_ROOTS)).map(|l| l.contains("true"))
+    })
+}
+
+fn set_enterprise_roots(profile: &Path) -> std::io::Result<()> {
+    if enterprise_roots(profile) == Some(true) {
+        return Ok(());
+    }
+    let path = profile.join("user.js");
+    let mut text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(&format!("user_pref(\"{ENTERPRISE_ROOTS}\", true); // added by WireCraft: trust the system's certificates\n"));
+    std::fs::write(path, text)
+}
+
+/// Firefox where it can follow the system; `system` is whether the system trusts the certificate.
+fn firefox_entry(system: bool) -> TrustEntry {
+    let profiles = firefox_profiles();
+    let on = profiles.iter().filter(|p| enterprise_roots(p) == Some(true)).count();
+    let (state, detail) = match profiles.len() {
+        0 => ("missing", "Not installed"),
+        n if on < n => ("untrusted", "Not set up"),
+        _ if system => ("trusted", "Trusted, through the system"),
+        _ => ("untrusted", "Follows the system"),
+    };
+    TrustEntry { id: "firefox", name: "Firefox".into(), state, detail: detail.into() }
 }
 
 fn nss_has(db: &Path) -> bool {
@@ -143,7 +195,7 @@ pub fn trust_status(cert_path: &str, common_name: &str) -> Vec<TrustEntry> {
             state: if ok { "trusted" } else { "untrusted" },
             detail: if ok { "Trusted".into() } else { "Not trusted".into() },
         });
-        v.push(TrustEntry { id: "firefox", name: "Firefox".into(), state: "optional", detail: "Separate step".into() });
+        v.push(firefox_entry(ok));
     } else {
         let ok = run("certutil", &["-user", "-verifystore", "Root", common_name]).map(|(ok, _)| ok).unwrap_or(false);
         v.push(TrustEntry {
@@ -152,6 +204,7 @@ pub fn trust_status(cert_path: &str, common_name: &str) -> Vec<TrustEntry> {
             state: if ok { "trusted" } else { "untrusted" },
             detail: if ok { "Trusted".into() } else { "Not trusted".into() },
         });
+        v.push(firefox_entry(ok));
     }
     v.push(TrustEntry { id: "java", name: "Java (cacerts)".into(), state: "optional", detail: "Optional".into() });
     let node_ok = std::env::var("NODE_EXTRA_CA_CERTS").map(|p| p == cert_path || p.ends_with("wirecraft-root.pem")).unwrap_or(false);
@@ -211,7 +264,19 @@ pub fn install_system(dir: &str) -> Result<String, String> {
 }
 
 /// Add the CA to the per-user NSS database (Chrome/Chromium on Linux) and every Firefox profile.
+///
+/// On Windows and macOS there is only Firefox to do, by letting it follow the system.
 pub fn install_nss(dir: &str, firefox: bool) -> Result<String, String> {
+    if !cfg!(target_os = "linux") {
+        let profiles = firefox_profiles();
+        if profiles.is_empty() {
+            return Err("No Firefox profiles found".into());
+        }
+        for p in &profiles {
+            set_enterprise_roots(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        }
+        return Ok("Firefox now trusts what this system trusts. Restart Firefox to apply it.".into());
+    }
     if !has("certutil") {
         return Err("certutil not found: install your distribution's nss tools package (e.g. nss, libnss3-tools)".into());
     }
@@ -242,104 +307,6 @@ pub fn install_nss(dir: &str, firefox: bool) -> Result<String, String> {
     Ok(format!("Added to {} database(s)", dbs.len()))
 }
 
-// ---------------------------------------------------------------- system proxy
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SystemProxy {
-    pub supported: bool,
-    pub backend: String,
-    pub enabled: bool,
-    pub host: String,
-    pub port: u16,
-}
-
-fn gsettings(args: &[&str]) -> Option<String> {
-    run("gsettings", args).filter(|(ok, _)| *ok).map(|(_, s)| s.trim().trim_matches('\'').to_string())
-}
-
-fn kde_config_tool() -> Option<&'static str> {
-    ["kwriteconfig6", "kwriteconfig5"].into_iter().find(|c| has(c))
-}
-
-fn proxy_backend() -> &'static str {
-    let de = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default().to_ascii_lowercase();
-    if de.contains("kde") && kde_config_tool().is_some() {
-        "kde"
-    } else if has("gsettings") {
-        "gnome"
-    } else {
-        "none"
-    }
-}
-
-pub fn system_proxy_status(port: u16) -> SystemProxy {
-    match proxy_backend() {
-        "gnome" => {
-            let mode = gsettings(&["get", "org.gnome.system.proxy", "mode"]).unwrap_or_default();
-            let host = gsettings(&["get", "org.gnome.system.proxy.http", "host"]).unwrap_or_default();
-            let p = gsettings(&["get", "org.gnome.system.proxy.http", "port"]).and_then(|s| s.parse().ok()).unwrap_or(0);
-            SystemProxy {
-                supported: true,
-                backend: "GNOME (gsettings)".into(),
-                enabled: mode == "manual" && p == port && (host == "127.0.0.1" || host == "localhost"),
-                host,
-                port: p,
-            }
-        }
-        "kde" => {
-            let rc = dirs::config_dir().unwrap_or_default().join("kioslaverc");
-            let txt = std::fs::read_to_string(rc).unwrap_or_default();
-            let enabled = txt.contains("ProxyType=1") && txt.contains(&format!("127.0.0.1 {port}"));
-            SystemProxy { supported: true, backend: "KDE".into(), enabled, host: "127.0.0.1".into(), port }
-        }
-        _ => SystemProxy { supported: false, backend: "Unsupported".into(), enabled: false, host: String::new(), port: 0 },
-    }
-}
-
-pub fn set_system_proxy(on: bool, port: u16, bypass: &str) -> Result<SystemProxy, String> {
-    let p = port.to_string();
-    match proxy_backend() {
-        "gnome" => {
-            let set = |schema: &str, key: &str, val: &str| {
-                run("gsettings", &["set", schema, key, val]).filter(|(ok, _)| *ok).ok_or_else(|| format!("gsettings set {schema} {key} failed"))
-            };
-            if on {
-                for s in ["org.gnome.system.proxy.http", "org.gnome.system.proxy.https"] {
-                    set(s, "host", "127.0.0.1")?;
-                    set(s, "port", &p)?;
-                }
-                let list: Vec<String> =
-                    bypass.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).map(|s| format!("'{s}'")).collect();
-                set("org.gnome.system.proxy", "ignore-hosts", &format!("[{}]", list.join(", ")))?;
-                set("org.gnome.system.proxy", "mode", "manual")?;
-            } else {
-                set("org.gnome.system.proxy", "mode", "none")?;
-            }
-        }
-        "kde" => {
-            let tool = kde_config_tool().unwrap();
-            let w = |key: &str, val: &str| {
-                run(tool, &["--file", "kioslaverc", "--group", "Proxy Settings", "--key", key, val])
-                    .filter(|(ok, _)| *ok)
-                    .ok_or_else(|| format!("{tool} failed"))
-            };
-            if on {
-                let v = format!("http://127.0.0.1 {p}");
-                w("httpProxy", &v)?;
-                w("httpsProxy", &v)?;
-                w("NoProxyFor", bypass)?;
-                w("ProxyType", "1")?;
-            } else {
-                w("ProxyType", "0")?;
-            }
-            let _ = run("dbus-send", &["--type=signal", "/KIO/Scheduler", "org.kde.KIO.Scheduler.reparseSlaveConfiguration", "string:"]);
-        }
-        _ => return Err("Setting the system proxy isn't supported on this desktop yet".into()),
-    }
-    Ok(system_proxy_status(port))
-}
-
 // ---------------------------------------------------------------- ports & addresses
 
 #[derive(Debug, Clone, Serialize)]
@@ -355,6 +322,10 @@ pub fn check_port(port: u16, ours: Option<u16>) -> PortCheck {
         return PortCheck { port, free: true, owner: Some("wirecraft".into()) };
     }
     let free = std::net::TcpListener::bind(("0.0.0.0", port)).is_ok();
+    #[cfg(any(windows, target_os = "macos"))]
+    // asked even when it looks free: Windows lets two programs share a port on different addresses
+    let owner = wirecraft_core::procinfo::listener(port).map(|p| format!("{} (pid {})", p.name, p.pid));
+    #[cfg(not(any(windows, target_os = "macos")))]
     let owner = if free {
         None
     } else {
@@ -369,7 +340,7 @@ pub fn check_port(port: u16, ours: Option<u16>) -> PortCheck {
             })
         })
     };
-    PortCheck { port, free, owner }
+    PortCheck { port, free: free && owner.is_none(), owner }
 }
 
 /// This machine's LAN address (the one with the default route). Opening a UDP socket sends no packets.
@@ -377,4 +348,34 @@ pub fn lan_ip() -> Option<String> {
     let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
     s.connect("192.0.2.1:80").ok()?;
     s.local_addr().ok().map(|a| a.ip().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn firefox_is_told_once_to_follow_the_system() {
+        let dir = std::env::temp_dir().join(format!("wirecraft-firefox-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("prefs.js"), format!("user_pref(\"{ENTERPRISE_ROOTS}\", false);\n")).unwrap();
+        std::fs::write(dir.join("user.js"), "user_pref(\"a\", 1);").unwrap();
+        assert_eq!(enterprise_roots(&dir), Some(false));
+        set_enterprise_roots(&dir).unwrap();
+        set_enterprise_roots(&dir).unwrap();
+        let text = std::fs::read_to_string(dir.join("user.js")).unwrap();
+        assert!(text.starts_with("user_pref(\"a\", 1);\nuser_pref("), "{text}");
+        assert_eq!((text.matches(ENTERPRISE_ROOTS).count(), enterprise_roots(&dir)), (1, Some(true)));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_taken_port_is_reported() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let c = check_port(l.local_addr().unwrap().port(), None);
+        if cfg!(windows) {
+            assert!(!c.free && c.owner.unwrap().contains(&std::process::id().to_string()));
+        }
+    }
 }

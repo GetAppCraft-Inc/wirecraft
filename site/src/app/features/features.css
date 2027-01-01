@@ -2,9 +2,9 @@ article { display: grid; grid-template-columns: 5fr 8fr; gap: clamp(24px, 4vw, 6
 article:nth-child(even) { grid-template-columns: 8fr 5fr; }
 article:nth-child(even) > :last-child { order: -1; }
 article p { margin-top: 16px; }
-article img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px #14183a40, 0 18px 40px -16px #14183a73; }
+article img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--frame), 0 18px 40px -16px var(--shade); }
 article .small { max-width: 560px; }
-ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 40px; border-top: 2px solid var(--night); padding-top: 34px; }
+ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 40px; border-top: 2px solid var(--rule); padding-top: 34px; }
 b { display: block; }
 
 @media (max-width: 860px) {

@@ -268,6 +268,9 @@ fn heading(text: &'static str, n: usize, p: &Pal) -> Div {
 fn row(id: ElementId, depth: usize, name: &str, color: Hsla, text: String, mono: bool, n: Option<usize>, on: bool, p: &Pal) -> Stateful<Div> {
     h_flex()
         .id(id)
+        .role(Role::Button)
+        .aria_label(text.clone())
+        .aria_selected(on)
         .relative()
         .h(px(25.))
         .pl(px(18. + 16. * depth as f32))

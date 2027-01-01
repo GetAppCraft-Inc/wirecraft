@@ -10,6 +10,9 @@ pub struct UiState {
     pub maximized: bool,
     pub sidebar: bool,
     pub inspector_below: bool,
+    pub sidebar_width: f32,
+    /// Beside the table.
+    pub inspector_width: f32,
     pub hidden_columns: Vec<String>,
     pub saved_filters: Vec<String>,
     pub recent_filters: Vec<String>,
@@ -22,6 +25,8 @@ impl Default for UiState {
             maximized: false,
             sidebar: true,
             inspector_below: false,
+            sidebar_width: 232.,
+            inspector_width: 440.,
             hidden_columns: vec!["time".into()],
             saved_filters: vec![],
             recent_filters: vec![],

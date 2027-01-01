@@ -321,10 +321,10 @@ async fn serve_plain(sh: Arc<Shared>, stream: TcpStream, peer: SocketAddr) {
         });
     }
     let conn = Conn { peer, process, scheme: "http", target: None, tls: None };
-    // SOCKS5 shares the port: its greeting starts with the version byte 0x05, which no HTTP request does.
+    // SOCKS shares the port: it starts with its version, 0x04 or 0x05, which no HTTP request does.
     let mut first = [0u8; 1];
-    if matches!(stream.peek(&mut first).await, Ok(1)) && first[0] == 0x05 {
-        return serve_socks5(sh, conn, stream).await;
+    if matches!(stream.peek(&mut first).await, Ok(1)) && matches!(first[0], 0x04 | 0x05) {
+        return serve_socks(sh, conn, stream, first[0]).await;
     }
     let svc = service_fn(move |req| {
         let sh = sh.clone();
@@ -400,69 +400,100 @@ fn handle_connect(sh: Arc<Shared>, conn: Conn, mut req: Request<Incoming>) -> Re
     Response::new(full(Bytes::new()))
 }
 
-/// SOCKS5 (RFC 1928), no authentication, CONNECT only. The tunnel is then handled exactly like an HTTP
-/// CONNECT: decrypted when interception applies to the host, passed through otherwise.
-async fn serve_socks5(sh: Arc<Shared>, conn: Conn, mut s: TcpStream) {
-    use tokio::io::AsyncWriteExt;
-    let target = async {
-        let mut hdr = [0u8; 2];
-        s.read_exact(&mut hdr).await?;
-        let mut methods = vec![0u8; hdr[1] as usize];
-        s.read_exact(&mut methods).await?;
-        if !methods.contains(&0x00) {
-            s.write_all(&[0x05, 0xff]).await?;
-            return Err(std::io::Error::other("client offers no supported SOCKS auth method"));
-        }
-        s.write_all(&[0x05, 0x00]).await?;
-        let mut req = [0u8; 4];
-        s.read_exact(&mut req).await?;
-        let host = match req[3] {
-            0x01 => {
-                let mut a = [0u8; 4];
-                s.read_exact(&mut a).await?;
-                std::net::Ipv4Addr::from(a).to_string()
-            }
-            0x03 => {
-                let mut n = [0u8; 1];
-                s.read_exact(&mut n).await?;
-                let mut name = vec![0u8; n[0] as usize];
-                s.read_exact(&mut name).await?;
-                String::from_utf8_lossy(&name).into_owned()
-            }
-            0x04 => {
-                let mut a = [0u8; 16];
-                s.read_exact(&mut a).await?;
-                std::net::Ipv6Addr::from(a).to_string()
-            }
-            _ => {
-                s.write_all(&[0x05, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
-                return Err(std::io::Error::other("unsupported SOCKS address type"));
-            }
-        };
-        let mut port = [0u8; 2];
-        s.read_exact(&mut port).await?;
-        let port = u16::from_be_bytes(port);
-        if req[0] != 0x05 || req[1] != 0x01 {
-            // only CONNECT; BIND and UDP ASSOCIATE are refused
-            s.write_all(&[0x05, 0x07, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
-            return Err(std::io::Error::other("unsupported SOCKS command"));
-        }
-        s.write_all(&[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
-        Ok((host, port))
-    }
-    .await;
+/// SOCKS4, 4a and 5, CONNECT only. The tunnel is then handled exactly like an HTTP CONNECT: decrypted when
+/// interception applies to the host, passed through otherwise.
+async fn serve_socks(sh: Arc<Shared>, conn: Conn, mut s: TcpStream, version: u8) {
+    let target = if version == 0x04 { socks4_target(&mut s).await } else { socks5_target(&mut s).await };
     let (host, port) = match target {
         Ok(t) => t,
         Err(e) => {
-            tracing::debug!("SOCKS5 {}: {e}", conn.peer);
+            tracing::debug!("SOCKS{version} {}: {e}", conn.peer);
             return;
         }
     };
     if sh.intercept.read().should_decrypt(&host) {
         intercept_tunnel(sh, conn, s, host, port, None).await;
     } else {
-        blind_tunnel(sh, conn, s, host, port, None, Some("SOCKS5 · tunnelled".into())).await;
+        blind_tunnel(sh, conn, s, host, port, None, Some(format!("SOCKS{version} · tunnelled"))).await;
     }
+}
+
+/// SOCKS4 names an IPv4 address. 4a puts 0.0.0.x there and the host's name behind the user id.
+async fn socks4_target(s: &mut TcpStream) -> std::io::Result<(String, u16)> {
+    use tokio::io::AsyncWriteExt;
+    async fn text(s: &mut TcpStream) -> std::io::Result<String> {
+        let mut v = vec![];
+        loop {
+            match s.read_u8().await? {
+                0 => return Ok(String::from_utf8_lossy(&v).into_owned()),
+                _ if v.len() >= 255 => return Err(std::io::Error::other("SOCKS4 field too long")),
+                b => v.push(b),
+            }
+        }
+    }
+    let mut req = [0u8; 8];
+    s.read_exact(&mut req).await?;
+    let port = u16::from_be_bytes([req[2], req[3]]);
+    let ip = [req[4], req[5], req[6], req[7]];
+    let _user = text(s).await?;
+    let host = if ip[..3] == [0, 0, 0] && ip[3] != 0 { text(s).await? } else { std::net::Ipv4Addr::from(ip).to_string() };
+    if req[1] != 0x01 || host.is_empty() {
+        s.write_all(&[0x00, 0x5b, 0, 0, 0, 0, 0, 0]).await?;
+        return Err(std::io::Error::other("unsupported SOCKS4 request"));
+    }
+    s.write_all(&[0x00, 0x5a, 0, 0, 0, 0, 0, 0]).await?;
+    Ok((host, port))
+}
+
+/// SOCKS5 (RFC 1928). A user name and password (RFC 1929) are accepted whatever they are, for programs that can't
+/// do without: this is a debugging proxy, not a gate.
+async fn socks5_target(s: &mut TcpStream) -> std::io::Result<(String, u16)> {
+    use tokio::io::AsyncWriteExt;
+    async fn field(s: &mut TcpStream) -> std::io::Result<Vec<u8>> {
+        let mut v = vec![0u8; s.read_u8().await? as usize];
+        s.read_exact(&mut v).await?;
+        Ok(v)
+    }
+    s.read_u8().await?; // the version, seen before
+    let methods = field(s).await?;
+    if methods.contains(&0x00) {
+        s.write_all(&[0x05, 0x00]).await?;
+    } else if methods.contains(&0x02) {
+        s.write_all(&[0x05, 0x02]).await?;
+        s.read_u8().await?;
+        let (_user, _password) = (field(s).await?, field(s).await?);
+        s.write_all(&[0x01, 0x00]).await?;
+    } else {
+        s.write_all(&[0x05, 0xff]).await?;
+        return Err(std::io::Error::other("client offers no supported SOCKS auth method"));
+    }
+    let mut req = [0u8; 4];
+    s.read_exact(&mut req).await?;
+    let host = match req[3] {
+        0x01 => {
+            let mut a = [0u8; 4];
+            s.read_exact(&mut a).await?;
+            std::net::Ipv4Addr::from(a).to_string()
+        }
+        0x03 => String::from_utf8_lossy(&field(s).await?).into_owned(),
+        0x04 => {
+            let mut a = [0u8; 16];
+            s.read_exact(&mut a).await?;
+            std::net::Ipv6Addr::from(a).to_string()
+        }
+        _ => {
+            s.write_all(&[0x05, 0x08, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
+            return Err(std::io::Error::other("unsupported SOCKS address type"));
+        }
+    };
+    let port = s.read_u16().await?;
+    if req[0] != 0x05 || req[1] != 0x01 {
+        // only CONNECT; BIND and UDP ASSOCIATE are refused
+        s.write_all(&[0x05, 0x07, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
+        return Err(std::io::Error::other("unsupported SOCKS command"));
+    }
+    s.write_all(&[0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]).await?;
+    Ok((host, port))
 }
 
 fn tunnel_flow(sh: &Shared, conn: &Conn, host: &str, port: u16, ua: Option<&str>) -> Option<u64> {

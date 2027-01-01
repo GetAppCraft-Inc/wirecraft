@@ -34,6 +34,12 @@ webpki-roots = "1"
 x509-parser = "0.18"
 regex = "1"
 rquickjs = "0.14"
+# .proto files: a compiler that needs no protoc, and messages decoded with what it finds
+protox = "0.10"
+prost-reflect = { version = "0.16", features = ["serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_Threading"] }
 
 [dev-dependencies]
 hyper = { version = "1", features = ["http1", "server"] }

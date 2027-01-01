@@ -6,6 +6,7 @@
 use std::io::Read;
 
 use base64::Engine;
+use prost_reflect::MessageDescriptor;
 use serde_json::{Value, json};
 
 const MAX_DEPTH: usize = 24;
@@ -47,6 +48,11 @@ pub fn kind(content_type: &str) -> Option<Kind> {
 /// Returns `{ kind, messages: [{ compressed, size, fields | error }], trailers? }`, or `None` when the content
 /// type is not protobuf.
 pub fn decode_body(body: &[u8], content_type: &str, encoding: Option<&str>) -> Option<Value> {
+    decode_body_as(body, content_type, encoding, None)
+}
+
+/// [`decode_body`], with messages that fit `schema` also given by name: `{ …, type, json, unknown }`.
+pub fn decode_body_as(body: &[u8], content_type: &str, encoding: Option<&str>, schema: Option<&MessageDescriptor>) -> Option<Value> {
     let kind = kind(content_type)?;
     if body.is_empty() {
         return Some(json!({ "kind": kind_name(kind), "messages": [] }));
@@ -69,7 +75,7 @@ pub fn decode_body(body: &[u8], content_type: &str, encoding: Option<&str>) -> O
     };
     if kind == Kind::Protobuf {
         return Some(match decode_message(body, 0) {
-            Some(fields) => json!({ "kind": "protobuf", "messages": [{ "compressed": false, "size": body.len(), "fields": fields }] }),
+            Some(fields) => json!({ "kind": "protobuf", "messages": [named(json!({ "compressed": false, "size": body.len(), "fields": fields }), body, schema)] }),
             None => json!({ "kind": "protobuf", "error": "not a valid protobuf message" }),
         });
     }
@@ -110,7 +116,7 @@ pub fn decode_body(body: &[u8], content_type: &str, encoding: Option<&str>) -> O
             payload.to_vec()
         };
         messages.push(match decode_message(&data, 0) {
-            Some(fields) => json!({ "compressed": compressed, "size": len, "fields": fields }),
+            Some(fields) => named(json!({ "compressed": compressed, "size": len, "fields": fields }), &data, schema),
             None => json!({ "compressed": compressed, "size": len, "error": "not a valid protobuf message", "hex": hex(&data[..data.len().min(256)]) }),
         });
     }
@@ -119,6 +125,17 @@ pub fn decode_body(body: &[u8], content_type: &str, encoding: Option<&str>) -> O
         v["trailers"] = t;
     }
     Some(v)
+}
+
+fn named(mut v: Value, data: &[u8], schema: Option<&MessageDescriptor>) -> Value {
+    if let Some(d) = schema
+        && let Some((json, unknown)) = crate::schema::decode(d, data)
+    {
+        v["type"] = d.full_name().into();
+        v["json"] = json;
+        v["unknown"] = unknown.into();
+    }
+    v
 }
 
 fn kind_name(k: Kind) -> &'static str {

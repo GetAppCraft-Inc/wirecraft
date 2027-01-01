@@ -230,25 +230,44 @@ impl Store {
         (g.order.len(), g.bytes)
     }
 
-    pub fn clear(&self) {
-        {
-            let mut g = self.flows.write();
-            *g = Inner::default();
-        }
+    /// Returns what was removed, for [`Self::restore`].
+    pub fn clear(&self) -> Vec<Flow> {
+        let old = std::mem::take(&mut *self.flows.write());
         let _ = self.tx.send(StoreEvent::Cleared);
+        let mut map = old.map;
+        old.order.iter().filter_map(|id| map.remove(id)).collect()
     }
 
-    pub fn remove(&self, ids: &[u64]) {
+    /// Put removed flows back in their old places. Subscribers aren't told: they have to read [`Self::summaries`] again.
+    pub fn restore(&self, flows: Vec<Flow>) {
+        let mut g = self.flows.write();
+        for f in flows {
+            let id = f.summary.id;
+            let size = f.summary.req_size + f.summary.resp_size;
+            if g.order.len() < self.max_flows && !g.map.contains_key(&id) {
+                g.bytes += size;
+                g.order.push_back(id);
+                g.map.insert(id, f);
+            }
+        }
+        g.order.make_contiguous().sort_unstable();
+    }
+
+    /// Returns what was removed, for [`Self::restore`].
+    pub fn remove(&self, ids: &[u64]) -> Vec<Flow> {
+        let mut gone = vec![];
         {
             let mut g = self.flows.write();
             for id in ids {
                 if let Some(f) = g.map.remove(id) {
                     g.bytes = g.bytes.saturating_sub(f.summary.req_size + f.summary.resp_size);
+                    gone.push(f);
                 }
             }
             let set: std::collections::HashSet<_> = ids.iter().collect();
             g.order.retain(|i| !set.contains(i));
         }
         let _ = self.tx.send(StoreEvent::Removed { ids: ids.to_vec() });
+        gone
     }
 }

@@ -1,4 +1,4 @@
-//! End-to-end: Scripts and the SOCKS5 listener through the real proxy.
+//! End-to-end: Scripts and the SOCKS listener through the real proxy.
 
 use std::convert::Infallible;
 use std::net::SocketAddr;
@@ -152,11 +152,75 @@ async fn socks5_connect_plain_http() {
 }
 
 #[tokio::test]
-async fn socks5_rejects_auth_only_clients() {
+async fn socks5_refuses_methods_it_does_not_know() {
     let (proxy, _, _) = start(Rules::default()).await;
+    let mut s = TcpStream::connect(proxy.local_addr()).await.unwrap();
+    s.write_all(&[0x05, 0x01, 0x01]).await.unwrap();
+    let mut b = [0u8; 2];
+    s.read_exact(&mut b).await.unwrap();
+    assert_eq!(b, [0x05, 0xff]);
+}
+
+#[tokio::test]
+async fn socks5_takes_any_user_and_password() {
+    let (proxy, _, up) = start(Rules::default()).await;
     let mut s = TcpStream::connect(proxy.local_addr()).await.unwrap();
     s.write_all(&[0x05, 0x01, 0x02]).await.unwrap();
     let mut b = [0u8; 2];
     s.read_exact(&mut b).await.unwrap();
-    assert_eq!(b, [0x05, 0xff]);
+    assert_eq!(b, [0x05, 0x02]);
+    s.write_all(b"\x01\x03ada\x02pw").await.unwrap();
+    s.read_exact(&mut b).await.unwrap();
+    assert_eq!(b, [0x01, 0x00]);
+    let mut req = vec![0x05, 0x01, 0x00, 0x01, 127, 0, 0, 1];
+    req.extend_from_slice(&up.port().to_be_bytes());
+    s.write_all(&req).await.unwrap();
+    let mut rep = [0u8; 10];
+    s.read_exact(&mut rep).await.unwrap();
+    assert_eq!(rep[1], 0);
+    s.write_all(format!("GET /login HTTP/1.1\r\nHost: {up}\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+    assert_eq!(read_all(&mut s).await.2, "GET /login [] ");
+}
+
+#[tokio::test]
+async fn socks4_by_address_and_4a_by_name() {
+    let (proxy, store, up) = start(Rules::default()).await;
+    for (path, ip, name) in [("/v4", [127, 0, 0, 1], ""), ("/v4a", [0, 0, 0, 1], "localhost\0")] {
+        let mut s = TcpStream::connect(proxy.local_addr()).await.unwrap();
+        let mut req = vec![0x04, 0x01];
+        req.extend_from_slice(&up.port().to_be_bytes());
+        req.extend_from_slice(&ip);
+        req.extend_from_slice(b"me\0");
+        req.extend_from_slice(name.as_bytes());
+        s.write_all(&req).await.unwrap();
+        let mut rep = [0u8; 8];
+        s.read_exact(&mut rep).await.unwrap();
+        assert_eq!(rep[..2], [0x00, 0x5a]);
+        s.write_all(format!("GET {path} HTTP/1.1\r\nHost: {up}\r\nConnection: close\r\n\r\n").as_bytes()).await.unwrap();
+        assert_eq!(read_all(&mut s).await.2, format!("GET {path} [] "));
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(store.stats().0, 2);
+    // BIND is refused
+    let mut s = TcpStream::connect(proxy.local_addr()).await.unwrap();
+    s.write_all(&[0x04, 0x02, 0, 80, 127, 0, 0, 1, 0]).await.unwrap();
+    let mut rep = [0u8; 8];
+    s.read_exact(&mut rep).await.unwrap();
+    assert_eq!(rep[1], 0x5b);
+}
+
+#[tokio::test]
+async fn cleared_flows_come_back_in_order() {
+    let (proxy, store, up) = start(Rules::default()).await;
+    for path in ["/a", "/b"] {
+        send(&proxy, up, "GET", path, "").await;
+    }
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let before = store.stats();
+    let gone = store.clear();
+    assert_eq!((gone.len(), store.stats()), (2, (0, 0)));
+    send(&proxy, up, "GET", "/c", "").await;
+    store.restore(gone);
+    assert_eq!(store.summaries().iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["/a", "/b", "/c"]);
+    assert!(store.stats().1 > before.1);
 }

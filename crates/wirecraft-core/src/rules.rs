@@ -440,6 +440,7 @@ impl Rules {
         m.insert("rewrite", if self.rewrite_on { self.rewrite.iter().filter(|r| r.enabled).count() } else { 0 });
         m.insert("scripts", if self.scripts_on { self.scripts.iter().filter(|r| r.enabled).count() } else { 0 });
         m.insert("breakpoints", if self.breakpoints_on { self.breakpoints.iter().filter(|r| r.enabled).count() } else { 0 });
+        m.insert("block", self.block.iter().filter(|r| r.enabled).count());
         m
     }
 }

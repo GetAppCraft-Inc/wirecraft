@@ -4,7 +4,9 @@ description: The request table, the filter language and what the inspector shows
 ---
 The sidebar groups traffic by app, domain or device. The table has one row per request. The inspector on the right shows the selected one, with the request above the response.
 
-Move with the arrow keys. `Space` pauses the table while WireCraft keeps recording, and `End` follows new traffic again.
+Move with the arrow keys. `Space` pauses the table while WireCraft keeps recording, and `End` follows new traffic again. In a narrow window the inspector moves below the table.
+
+`Delete` removes the selected requests, and the bin in the toolbar removes all of them. **Undo** brings them back for ten seconds.
 
 ## Filter
 
@@ -48,8 +50,18 @@ A WebSocket is one row. Select it to see its messages in both directions as they
 
 ## gRPC and protobuf
 
-Messages are taken out of their frames and decompressed. There is no support for `.proto` files yet, so you see field numbers and types. Nested messages are guessed from the bytes, and a guess can be wrong.
+Messages are taken out of their frames and decompressed. Without more information you see field numbers and types. Nested messages are guessed from the bytes, and a guess can be wrong.
+
+### Use your .proto files
+
+With the `.proto` files of a service, its messages are shown as JSON with the real field names.
+
+1. Open **Setup & settings ▸ Protobuf**.
+2. Choose **Add folder…** and pick the folder that `import` lines start from. For a single file without imports, use **Add file…**.
+3. Check the list: it says how many services and messages were found, and which files have errors.
+
+gRPC calls are matched by their path, such as `/shop.v1.Catalog/GetProduct`. Other protobuf bodies are matched when their content type names the message, as in `application/x-protobuf; messageType="shop.v1.Product"`. Choose **Read again** after you changed a file.
 
 ## Which app sent it
 
-On Linux, WireCraft looks up the process behind a connection. On Windows and macOS, and for phones, it goes by the user agent that the app sends.
+WireCraft looks up the process behind a connection from this computer. For phones and other devices it goes by the user agent that the app sends.

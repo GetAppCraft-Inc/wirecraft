@@ -1,7 +1,7 @@
 //! Repository tasks: `cargo xtask <task>`.
 //!
 //!   version                 print the product version
-//!   version set <x.y.z>     set it everywhere (Cargo.toml, Cargo.lock, package.json, package-lock.json);
+//!   version set <x.y.z>     set it everywhere (Cargo.toml, Cargo.lock);
 //!                           pre-releases use a suffix: 0.3.0-rc.1
 //!   ci                      what CI runs: clippy and tests
 
@@ -45,22 +45,6 @@ fn valid(v: &str) -> bool {
         && pre.is_none_or(|p| !p.is_empty() && p.split('.').all(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')))
 }
 
-fn set_json_version(path: &Path, v: &str, lock: bool) {
-    if !path.exists() {
-        return;
-    }
-    let mut doc: serde_json::Value = serde_json::from_str(&read(path)).unwrap_or_else(|e| fail(&format!("{}: {e}", path.display())));
-    doc["version"] = v.into();
-    if lock {
-        // npm keeps the root package under the empty key
-        if let Some(p) = doc.get_mut("packages").and_then(|p| p.get_mut("")) {
-            p["version"] = v.into();
-        }
-    }
-    let text = serde_json::to_string_pretty(&doc).expect("json") + "\n";
-    std::fs::write(path, text).unwrap_or_else(|e| fail(&format!("writing {}: {e}", path.display())));
-}
-
 fn run(cmd: &str, args: &[&str]) {
     println!("$ {cmd} {}", args.join(" "));
     let ok = Command::new(cmd).args(args).current_dir(root()).status().map(|s| s.success()).unwrap_or(false);
@@ -83,10 +67,8 @@ fn version(args: &[String]) {
             let mut out = toml.clone();
             out.replace_range(a..b, new);
             std::fs::write(&path, out).unwrap_or_else(|e| fail(&e.to_string()));
-            set_json_version(&root().join("package.json"), new, false);
-            set_json_version(&root().join("package-lock.json"), new, true);
             run("cargo", &["update", "--workspace", "--offline", "--quiet"]);
-            println!("{cur} → {new}  (commit Cargo.toml, Cargo.lock, package.json, package-lock.json)");
+            println!("{cur} → {new}  (commit Cargo.toml and Cargo.lock)");
         }
         _ => fail("usage: cargo xtask version [set <x.y.z>]"),
     }

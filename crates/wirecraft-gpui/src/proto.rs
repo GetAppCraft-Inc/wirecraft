@@ -26,6 +26,14 @@ pub fn text(v: &Value) -> String {
         if m["compressed"] == true {
             s.push_str(", compressed");
         }
+        // a .proto file knows it: names instead of numbers, and nothing to guess
+        if let Some(t) = m["type"].as_str() {
+            let _ = writeln!(s, ", {t}\n{}", serde_json::to_string_pretty(&m["json"]).unwrap_or_default());
+            if let Some(n) = m["unknown"].as_u64().filter(|n| *n > 0) {
+                let _ = writeln!(s, "{n} field{} not in the .proto file", if n == 1 { " is" } else { "s are" });
+            }
+            continue;
+        }
         s.push('\n');
         if let Some(e) = m["error"].as_str() {
             let _ = writeln!(s, "  Can't be decoded: {e}");
@@ -94,6 +102,12 @@ mod tests {
         let v = wirecraft_core::grpc::decode_body(body, "application/grpc", None).unwrap();
         let expected = "Message 1, 29 bytes\n  1: varint 150  (or sint 75)\n  2: string \"testing\"\n  3: message\n    1: varint 3  (or sint -2)\n    2: double 1.5  (or integer 4609434218613702656)\n  4: bytes ff ad\n";
         assert_eq!(text(&v), expected);
+    }
+
+    #[test]
+    fn a_known_message_is_shown_by_name() {
+        let v = serde_json::json!({ "messages": [{ "size": 3, "type": "demo.User", "json": { "id": 7 }, "unknown": 1, "fields": [] }] });
+        assert_eq!(text(&v), "Message 1, 3 bytes, demo.User\n{\n  \"id\": 7\n}\n1 field is not in the .proto file\n");
     }
 
     #[test]

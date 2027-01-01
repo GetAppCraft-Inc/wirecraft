@@ -74,13 +74,13 @@ fn commands(ws: &Workspace) -> Vec<Command> {
         cx.notify();
     });
     add("close", "Clear the filter", "escape", |t, w, cx| t.clear_filters(w, cx));
-    add("trash", "Clear all requests", "secondary-shift-x", |t, _, cx| t.clear(cx));
+    add("trash", "Clear all requests", "secondary-shift-x", |t, w, cx| t.clear(w, cx));
     add("octagon-pause", "Breakpoints…", "", |t, w, cx| t.open_rules(Kind::Breakpoints, None, w, cx));
     add("map-pin", "Map local…", "", |t, w, cx| t.open_rules(Kind::MapLocal, None, w, cx));
     add("route", "Map remote…", "", |t, w, cx| t.open_rules(Kind::MapRemote, None, w, cx));
     add("wand-sparkles", "Rewrite rules…", "", |t, w, cx| t.open_rules(Kind::Rewrite, None, w, cx));
     add("code-xml", "Scripts…", "", |t, w, cx| t.open_rules(Kind::Scripts, None, w, cx));
-    add("shield-alert", "Blocked hosts…", "", |t, w, cx| t.open_rules(Kind::Block, None, w, cx));
+    add("ban", "Blocked hosts…", "", |t, w, cx| t.open_rules(Kind::Block, None, w, cx));
     add("timer", "Throttle the network…", "", |t, w, cx| t.open_rules(Kind::Throttle, None, w, cx));
     add("upload", "Import a HAR or Charles session…", "secondary-o", |t, w, cx| t.import_dialog(w, cx));
     add("download", "Export everything as HAR…", "secondary-e", |t, w, cx| t.export_har(None, w, cx));
@@ -94,6 +94,7 @@ fn commands(ws: &Workspace) -> Vec<Command> {
     add("plug", "Turn the system proxy on or off", "", |t, w, cx| t.toggle_system_proxy(w, cx));
     add("shield-check", "Root certificate…", "", |t, w, cx| t.open_setup(setup::Page::Certificate, w, cx));
     add("smartphone", "Connect a phone…", "", |t, w, cx| t.open_setup(setup::Page::Devices, w, cx));
+    add("braces", "Protobuf definitions (.proto)…", "", |t, w, cx| t.open_setup(setup::Page::Protobuf, w, cx));
     add("settings", "Settings…", "secondary-,", |t, w, cx| t.open_setup(setup::Page::General, w, cx));
     add("download", "Check for updates", "", |t, w, cx| {
         t.check_update(true, w, cx);

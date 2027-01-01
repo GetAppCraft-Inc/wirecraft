@@ -2,8 +2,8 @@
 table { width: 100%; min-width: 680px; border-collapse: collapse; }
 th, td { padding: 14px 20px 14px 0; text-align: left; vertical-align: top; }
 thead th { font-size: 20px; }
-thead tr { border-bottom: 2px solid var(--night); }
-tbody tr { border-bottom: 1px solid #14183a26; }
+thead tr { border-bottom: 2px solid var(--rule); }
+tbody tr { border-bottom: 1px solid var(--line); }
 tbody th { width: 31%; font-weight: 600; }
 td { width: 23%; color: var(--soft); }
-.yes { color: #146c48; font-weight: 600; }
+.yes { color: var(--yes); font-weight: 600; }

@@ -2,15 +2,19 @@
 title: Connect your apps
 description: Send traffic from browsers, terminals and your own programs through WireCraft.
 ---
-WireCraft listens on `127.0.0.1:9090`. The same port is an HTTP proxy and a SOCKS5 proxy. An app's traffic shows up once the app uses it.
+WireCraft listens on `127.0.0.1:9090`. The same port is an HTTP, SOCKS4 and SOCKS5 proxy. An app's traffic shows up once the app uses it.
 
 ## The system proxy
 
 Most browsers and desktop apps follow the system's proxy setting.
 
-### Linux
+Choose **System proxy** in the toolbar to send all of it through WireCraft, and again to stop. When you stop or quit, WireCraft puts back what was set before (GNOME and KDE: it switches the proxy off). Hosts that should bypass it are under **Setup & settings ▸ Proxy**.
 
-With GNOME or KDE, WireCraft switches it for you: press `Ctrl+K` and choose **Turn the system proxy on or off**, or use the switch in the proxy settings. It is switched off again when WireCraft quits. Hosts that should bypass it are in the same place.
+This works on Windows, on macOS with an administrator account, and on Linux with GNOME or KDE. [Trust the certificate](certificate.md) first, or browsers warn about every HTTPS page.
+
+## By hand
+
+You only need this where the button is missing.
 
 ### Windows
 
@@ -24,7 +28,7 @@ With GNOME or KDE, WireCraft switches it for you: press `Ctrl+K` and choose **Tu
 2. Turn on **Web proxy (HTTP)** and **Secure web proxy (HTTPS)**.
 3. Enter `127.0.0.1` and port `9090` for both.
 
-> **Turn it off when you're done.** On Windows and macOS, WireCraft can't reset a proxy you set by hand. While WireCraft isn't running, apps that use it have no connection.
+> **Turn it off when you're done.** WireCraft can't reset a proxy you set by hand. While WireCraft isn't running, apps that use it have no connection.
 
 ## A terminal
 
@@ -51,7 +55,7 @@ curl -x http://127.0.0.1:9090 https://example.com
 curl --socks5-hostname 127.0.0.1:9090 https://example.com
 ```
 
-For SOCKS, prefer `socks5h` over `socks5` in programs that offer both. WireCraft then gets the host's name and not just its address.
+SOCKS5 programs may send a user name and password; WireCraft accepts any. For SOCKS, prefer `socks5h` over `socks5` in programs that offer both. WireCraft then gets the host's name and not just its address.
 
 ## Choose what is decrypted
 

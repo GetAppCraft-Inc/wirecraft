@@ -1,8 +1,8 @@
 //! Title bar with the tools, status bar, and the list of shortcuts.
 
-
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{Selectable as _, Sizable as _, TitleBar, h_flex, v_flex};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, TitleBar, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -13,8 +13,10 @@ use crate::assets::icon;
 use crate::updater::State;
 
 impl Workspace {
-    pub(super) fn render_toolbar(&mut self, compact: bool, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_toolbar(&mut self, width: f32, cx: &mut Context<Self>) -> AnyElement {
         let p = pal(cx);
+        // names disappear before buttons do
+        let compact = width < 1240.;
         let recording = self.engine.store.recording();
         let rules = self.engine.rules();
         let counts = rules.active_counts();
@@ -40,27 +42,56 @@ impl Workspace {
             .tooltip(tip(if recording { "Stop recording" } else { "Start recording" }, &ToggleRecording))
             .on_click(cx.listener(|this, _, _, cx| this.toggle_recording(cx)));
 
-        type Open = Box<dyn Fn(&mut Workspace, &mut Window, &mut Context<Workspace>)>;
-        let kind = |k: Kind| -> Open { Box::new(move |t, w, cx| t.open_rules(k, None, w, cx)) };
-        let tools: [(&str, &str, usize, Open); 8] = [
-            ("octagon-pause", "Breakpoints", counts["breakpoints"], kind(Kind::Breakpoints)),
-            ("map-pin", "Map local", counts["mapLocal"], kind(Kind::MapLocal)),
-            ("route", "Map remote", counts["mapRemote"], kind(Kind::MapRemote)),
-            ("wand-sparkles", "Rewrite", counts["rewrite"], kind(Kind::Rewrite)),
-            ("code-xml", "Scripts", counts["scripts"], kind(Kind::Scripts)),
-            ("timer", "Throttle", rules.throttle.enabled as usize, kind(Kind::Throttle)),
-            ("send", "Compose", 0, Box::new(|t, w, cx| t.open_compose(None, w, cx))),
-            ("file-diff", "Compare", 0, Box::new(|t, w, cx| t.compare(w, cx))),
-        ];
-        let tools = tools.into_iter().map(|(name, label, n, open)| {
-            Button::new(name)
+        let tool = |id: &'static str, name: &str, label: &'static str, n: usize| {
+            Button::new(id)
                 .ghost()
                 .small()
                 .icon(icon(name))
                 .when(!compact, |b| b.label(if n > 0 { format!("{label} {n}") } else { label.to_string() }))
                 .when(compact, |b| b.tooltip(label))
                 .selected(n > 0)
-                .on_click(cx.listener(move |this, _, window, cx| open(this, window, cx)))
+        };
+        let kinds = [
+            (Kind::MapLocal, "map-pin", "Map local", counts["mapLocal"]),
+            (Kind::MapRemote, "route", "Map remote", counts["mapRemote"]),
+            (Kind::Rewrite, "wand-sparkles", "Rewrite", counts["rewrite"]),
+            (Kind::Scripts, "code-xml", "Scripts", counts["scripts"]),
+            (Kind::Block, "ban", "Block", counts["block"]),
+        ];
+        let ws = cx.entity();
+        let rules_menu = move |mut m: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+            for (kind, name, label, n) in kinds {
+                let ws = ws.clone();
+                let text = if n > 0 { format!("{label} ({n} on)") } else { label.to_string() };
+                m = m.item(PopupMenuItem::new(text).icon(icon(name)).on_click(move |_, window, cx| ws.update(cx, |t, cx| t.open_rules(kind, None, window, cx))));
+            }
+            m
+        };
+        let pair = self.multi.len() == 2;
+        let tools = h_flex()
+            .gap(px(1.))
+            .flex_none()
+            .child(tool("breakpoints", "octagon-pause", "Breakpoints", counts["breakpoints"]).on_click(cx.listener(|this, _, window, cx| this.open_rules(Kind::Breakpoints, None, window, cx))))
+            .child(tool("rules", "list-checks", "Rules", kinds.iter().map(|k| k.3).sum()).dropdown_caret(true).dropdown_menu(rules_menu))
+            .child(tool("throttle", "timer", "Throttle", rules.throttle.enabled as usize).on_click(cx.listener(|this, _, window, cx| this.open_rules(Kind::Throttle, None, window, cx))))
+            .child(tool("compose", "send", "Compose", 0).on_click(cx.listener(|this, _, window, cx| this.open_compose(None, window, cx))))
+            .child(
+                tool("compare", "file-diff", "Compare", 0)
+                    .disabled(!pair)
+                    .tooltip(if pair { "Compare the two selected requests" } else { "Select two requests to compare them" })
+                    .on_click(cx.listener(|this, _, window, cx| this.compare(window, cx))),
+            );
+
+        let on = self.engine.owns_system_proxy();
+        let system_proxy = self.system_proxy_supported.then(|| {
+            Button::new("system-proxy")
+                .ghost()
+                .small()
+                .icon(icon("plug"))
+                .when(!compact, |b| b.label("System proxy"))
+                .selected(on)
+                .tooltip(if on { "The traffic of this computer goes through WireCraft. Click to stop that." } else { "Send the traffic of this computer through WireCraft" })
+                .on_click(cx.listener(|this, _, window, cx| this.toggle_system_proxy(window, cx)))
         });
 
         let (shield, shield_color, shield_text) = match self.trusted {
@@ -108,20 +139,21 @@ impl Workspace {
                     .gap(px(6.))
                     .pr_2()
                     .child(img("logo-small.webp").size(px(24.)).flex_none())
-                    .when(!compact, |el| el.child(div().mr_1().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child("WireCraft")))
+                    .when(width >= 1400., |el| el.child(div().mr_1().text_size(px(13.5)).font_weight(FontWeight::SEMIBOLD).child("WireCraft")))
                     .child(record)
                     .child(
                         icon_button("live", if self.flows.paused { "play" } else { "pause" }, if self.flows.paused { "Resume the live table (Space)" } else { "Pause the live table (Space)" })
                             .selected(self.flows.paused)
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_live(cx))),
                     )
-                    .child(icon_button("clear", "trash", "Clear all").on_click(cx.listener(|this, _, _, cx| this.clear(cx))))
+                    .child(icon_button("clear", "trash", format!("Clear all ({})", key_label("secondary-shift-x"))).on_click(cx.listener(|this, _, window, cx| this.clear(window, cx))))
                     .child(div().w(px(1.)).h(px(20.)).flex_none().bg(p.border))
-                    .child(h_flex().gap(px(1.)).min_w_0().overflow_hidden().children(tools))
+                    .child(tools)
                     .child(div().flex_1())
                     .children(self.render_update_button(cx))
+                    .children(system_proxy)
                     .child(status)
-                    .child(icon_button("palette", "search", "Search or run a command (Ctrl+K)").on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx))))
+                    .child(icon_button("palette", "search", format!("Search or run a command ({})", key_label("secondary-k"))).on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx))))
                     .child(icon_button("theme", theme_icon, theme_tip).on_click(cx.listener(move |this, _, _, cx| this.set_theme(next, cx))))
                     .child(icon_button("settings", "settings", "Setup & settings").on_click(cx.listener(|this, _, window, cx| this.open_setup(setup::Page::General, window, cx)))),
             )
@@ -184,8 +216,16 @@ impl Workspace {
             .child(item("activity", format!("{:.0}/s", self.rate)))
             .child(item("arrow-up-down", format!("{} requests", format::int(self.flows.len()))))
             .child(item("hard-drive", format::bytes(self.bytes)))
+            .child(Button::new("version").ghost().xsmall().label(format!("v{}", engine::VERSION)).tooltip("About this version and updates").on_click(cx.listener(|this, _, window, cx| this.open_setup(setup::Page::Updates, window, cx))))
             .child(
-                icon_button("layout", if self.saved.inspector_below { "panel-bottom" } else { "panel-right" }, "Move the inspector to the side or below").xsmall().on_click(cx.listener(|this, _, _, cx| {
+                icon_button(
+                    "layout",
+                    if self.saved.inspector_below || self.cramped { "panel-bottom" } else { "panel-right" },
+                    if self.cramped { "In a window this narrow the inspector stays below" } else { "Move the inspector to the side or below" },
+                )
+                .xsmall()
+                .disabled(self.cramped)
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.saved.inspector_below = !this.saved.inspector_below;
                     cx.notify();
                 })),

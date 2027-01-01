@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::resizable::{h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel, v_resizable};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -19,6 +19,8 @@ use crate::assets::icon;
 use crate::theme::{MONO_FONT, Pal};
 
 pub const ROW: f32 = 24.;
+/// Narrower than this, the inspector goes below the table.
+const MIN_TABLE: f32 = 380.;
 
 struct Column {
     col: Col,
@@ -53,8 +55,10 @@ impl Workspace {
         let hidden = self.saved.hidden_columns.clone();
         // what gives way when it gets tight: the client (the sidebar says the same), then the type
         let dropped: &[Col] = match self.room {
-            r if r < 640. => &[Col::Client, Col::Type],
-            r if r < 860. => &[Col::Client],
+            r if r < 520. => &[Col::Client, Col::Type, Col::Duration, Col::Size],
+            r if r < 600. => &[Col::Client, Col::Type, Col::Duration],
+            r if r < 720. => &[Col::Client, Col::Type],
+            r if r < 900. => &[Col::Client],
             _ => &[],
         };
         COLUMNS.iter().filter(move |c| !hidden.iter().any(|h| h == c.key) && !dropped.contains(&c.col))
@@ -62,10 +66,23 @@ impl Workspace {
 
     pub(super) fn render_main(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = pal(cx);
-        let below = self.saved.inspector_below;
-        // roughly: the panels beside the table can be resized
-        let beside = if self.saved.sidebar { 232. } else { 0. } + if below { 0. } else { 470. };
-        self.room = f32::from(window.viewport_size().width) - beside;
+        let (side, wide) = (self.saved.sidebar_width, self.saved.inspector_width);
+        let left = f32::from(window.viewport_size().width) - if self.saved.sidebar { side } else { 0. };
+        // a small window has no room for both of them next to each other
+        self.cramped = left - wide < MIN_TABLE - 1.;
+        let below = self.saved.inspector_below || self.cramped;
+        self.room = if below { left } else { left - wide };
+        let ws = cx.entity().downgrade();
+        let remember = move |set: fn(&mut UiState, &[Pixels])| {
+            let ws = ws.clone();
+            move |state: &Entity<ResizableState>, _: &mut Window, cx: &mut App| {
+                let sizes = state.read(cx).sizes().clone();
+                let _ = ws.update(cx, |this, cx| {
+                    set(&mut this.saved, &sizes);
+                    cx.notify();
+                });
+            }
+        };
         let table = self.render_table(cx);
         let inspector = self.render_inspector(window, cx);
         let center = if below {
@@ -74,8 +91,9 @@ impl Workspace {
                 .child(resizable_panel().size(px(340.)).size_range(px(160.)..px(4000.)).child(inspector))
         } else {
             h_resizable("center-h")
-                .child(resizable_panel().size_range(px(300.)..px(4000.)).child(table))
-                .child(resizable_panel().size(px(470.)).size_range(px(300.)..px(1400.)).child(inspector))
+                .on_resize(remember(|s, sizes| s.inspector_width = sizes.last().map_or(s.inspector_width, |w| f32::from(*w))))
+                .child(resizable_panel().size_range(px(MIN_TABLE)..px(4000.)).child(table))
+                .child(resizable_panel().size(px(wide)).size_range(px(340.)..px(1400.)).fixed().child(inspector))
         };
         let sidebar = self.saved.sidebar.then(|| self.render_sidebar(cx));
         div()
@@ -85,7 +103,8 @@ impl Workspace {
             .bg(p.panel)
             .child(match sidebar {
                 Some(s) => h_resizable("outer")
-                    .child(resizable_panel().size(px(232.)).size_range(px(170.)..px(420.)).child(s))
+                    .on_resize(remember(|s, sizes| s.sidebar_width = sizes.first().map_or(s.sidebar_width, |w| f32::from(*w))))
+                    .child(resizable_panel().size(px(side)).size_range(px(170.)..px(420.)).fixed().child(s))
                     .child(resizable_panel().child(center))
                     .into_any_element(),
                 None => center.into_any_element(),
@@ -263,7 +282,23 @@ impl Workspace {
         }
         let cmd = format!("curl -x http://127.0.0.1:{} {}https://example.com", self.status.port, if cfg!(windows) { "--ssl-no-revoke " } else { "" });
         let copy = cmd.clone();
-        div().size_full().relative().child(empty("activity", "Waiting for traffic", "Point an app or a device at the proxy, or try this in a terminal:", p).child(
+        let on = self.engine.owns_system_proxy();
+        let text = if on {
+            "The system proxy is on: open a page in your browser, or try this in a terminal:"
+        } else {
+            "Send the traffic of this whole computer here, point one program at the proxy, or try this in a terminal:"
+        };
+        let actions = h_flex()
+            .pt_1()
+            .gap_2()
+            .when(self.system_proxy_supported && !on, |el| {
+                el.child(Button::new("empty-system").primary().small().icon(icon("plug")).label("Use as system proxy").on_click(cx.listener(|this, _, window, cx| this.toggle_system_proxy(window, cx))))
+            })
+            .when(self.trusted == Some(false), |el| {
+                el.child(Button::new("empty-trust").outline().small().icon(icon("shield-check")).label("Trust the certificate…").on_click(cx.listener(|this, _, window, cx| this.open_setup(setup::Page::Certificate, window, cx))))
+            })
+            .child(Button::new("empty-phone").outline().small().icon(icon("smartphone")).label("Connect a phone…").on_click(cx.listener(|this, _, window, cx| this.open_setup(setup::Page::Devices, window, cx))));
+        div().size_full().relative().child(empty("activity", "Waiting for traffic", text, p).child(
             h_flex()
                 .gap_2()
                 .pl_3()
@@ -277,7 +312,7 @@ impl Workspace {
                 .child(Button::new("copy-curl").ghost().xsmall().icon(icon("copy")).tooltip("Copy").on_click(cx.listener(move |this, _, window, cx| {
                     this.copy(copy.clone(), "Copied", window, cx);
                 }))),
-        ))
+        ).child(actions))
     }
 
     fn render_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) -> Vec<AnyElement> {

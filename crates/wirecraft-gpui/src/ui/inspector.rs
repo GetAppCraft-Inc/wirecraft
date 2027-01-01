@@ -13,7 +13,7 @@ use gpui_kit::component::{Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use wirecraft_core::store::Headers;
-use wirecraft_core::{Flow, FlowState};
+use wirecraft_core::{Flow, FlowState, MessageDescriptor};
 
 use super::compose::PausedForm;
 use super::table::row_menu;
@@ -121,7 +121,8 @@ fn hex_dump(b: &[u8]) -> String {
     s
 }
 
-fn prepare(raw: &[u8], headers: &Headers, truncated: bool) -> Body {
+/// `schema` is the message this is known to be.
+fn prepare(raw: &[u8], headers: &Headers, truncated: bool, schema: Option<&MessageDescriptor>) -> Body {
     let (decoded, error) = wirecraft_core::proxy::decoded_body(raw, headers);
     let ct = format::header(headers, "content-type").unwrap_or("");
     let mut notes: Vec<String> = error.into_iter().collect();
@@ -138,7 +139,7 @@ fn prepare(raw: &[u8], headers: &Headers, truncated: bool) -> Body {
     if clipped.len() < decoded.len() {
         notes.push(format!("Showing the first {} of {}", format::bytes(DISPLAY_CAP as u64), format::bytes(decoded.len() as u64)));
     }
-    let grpc = wirecraft_core::grpc::decode_body(&decoded, ct, format::header(headers, "grpc-encoding")).map(|v| crate::proto::text(&v));
+    let grpc = wirecraft_core::grpc::decode_body_as(&decoded, ct, format::header(headers, "grpc-encoding"), schema).map(|v| crate::proto::text(&v));
     let json = || {
         let t = text?.trim_start();
         t.starts_with(['{', '[']).then(|| serde_json::from_slice::<serde_json::Value>(&decoded).ok()).flatten().and_then(|v| serde_json::to_string_pretty(&v).ok())
@@ -201,9 +202,12 @@ impl Workspace {
         };
         let read = move |e: &Engine| {
             let flow = e.store.get(id)?;
+            let schemas = e.schemas();
+            let (sent, received) = schemas.call(&flow.summary.path).unzip();
+            let named = |h: &Headers| schemas.named(format::header(h, "content-type")?);
             Some(Detail {
-                request: prepare(&flow.req_body, &flow.req_headers, flow.req_body_truncated),
-                response: prepare(&flow.resp_body, &flow.resp_headers, flow.resp_body_truncated),
+                request: prepare(&flow.req_body, &flow.req_headers, flow.req_body_truncated, sent.or_else(|| named(&flow.req_headers)).as_ref()),
+                response: prepare(&flow.resp_body, &flow.resp_headers, flow.resp_body_truncated, received.or_else(|| named(&flow.resp_headers)).as_ref()),
                 flow,
             })
         };
@@ -272,6 +276,7 @@ impl Workspace {
         };
         let id = f.id;
         let url = format::full_url(&f);
+        let copied = url.clone();
         let tunnel = f.method == "CONNECT";
         let pinned = self.flows.ctx.pinned.contains(&id);
         let detail = self.inspector.detail.as_ref().filter(|d| d.flow.summary.id == id);
@@ -305,6 +310,7 @@ impl Workspace {
                     .child(
                         h_flex()
                             .flex_none()
+                            .child(icon_button("i-url", "copy", "Copy URL").on_click(cx.listener(move |t, _, w, cx| t.copy(copied.clone(), "Copied URL", w, cx))))
                             .child(icon_button("i-pin", "pin", if pinned { "Unpin" } else { "Pin" }).selected(pinned).on_click(cx.listener(move |t, _, _, cx| t.toggle_pin(id, cx))))
                             .when(!tunnel, |el| {
                                 el.child(icon_button("i-repeat", "repeat", "Repeat").on_click(cx.listener(move |t, _, w, cx| t.replay(id, w, cx))))
@@ -336,12 +342,12 @@ impl Workspace {
         let body = if let Some((_, _, form)) = &self.inspector.paused {
             form.clone().into_any_element()
         } else {
-            let below = self.saved.inspector_below;
+            let below = self.saved.inspector_below || self.cramped;
             let request = self.render_side(false, &p, cx);
             let response = self.render_side(true, &p, cx);
             let split = if below { h_resizable("sides-h") } else { v_resizable("sides-v") };
             split
-                .child(resizable_panel().size(if below { px(520.) } else { px(250.) }).size_range(px(90.)..px(3000.)).child(request))
+                .child(resizable_panel().size(px(if below { self.room / 2. } else { 250. })).size_range(px(90.)..px(3000.)).child(request))
                 .child(resizable_panel().size_range(px(90.)..px(3000.)).child(response))
                 .into_any_element()
         };
@@ -425,10 +431,9 @@ impl Workspace {
                     .bg(p.raised)
                     .border_b_1()
                     .border_color(p.line)
-                    .child(strip)
-                    .child(div().flex_1())
+                    .child(strip.flex_1().min_w_0().overflow_hidden())
                     .children(copy)
-                    .child(div().text_size(px(9.5)).font_weight(FontWeight::SEMIBOLD).text_color(p.text3).child(if response { "RESPONSE" } else { "REQUEST" })),
+                    .child(div().flex_none().text_size(px(9.5)).font_weight(FontWeight::SEMIBOLD).text_color(p.text3).child(if response { "RESPONSE" } else { "REQUEST" })),
             )
             .child(div().flex_1().min_h_0().child(content))
             .into_any_element()
@@ -635,23 +640,23 @@ mod tests {
 
     #[test]
     fn bodies_choose_a_sensible_view() {
-        let b = prepare(br#"{"a":[1]}"#, &h("application/json"), false);
+        let b = prepare(br#"{"a":[1]}"#, &h("application/json"), false, None);
         assert_eq!((b.mode(Mode::Pretty), b.language, b.pretty.as_deref()), (Mode::Pretty, "json", Some("{\n  \"a\": [\n    1\n  ]\n}")));
-        let b = prepare(b"<p>hi</p>", &h("text/html; charset=utf-8"), false);
+        let b = prepare(b"<p>hi</p>", &h("text/html; charset=utf-8"), false, None);
         assert_eq!((b.mode(Mode::Pretty), b.language), (Mode::Raw, "html"));
-        let b = prepare(&[0xff, 0, 1], &h("application/octet-stream"), true);
+        let b = prepare(&[0xff, 0, 1], &h("application/octet-stream"), true, None);
         assert_eq!((b.modes(), b.notes.len()), (vec![Mode::Hex], 1));
         // a short row keeps its text in the same column as a full one
         let (full, short) = (hex_dump(b"0123456789abcdef"), b.hex.trim_end());
         assert!(short.starts_with("00000000  ff 00 01 ") && short.ends_with(" ..."));
         assert_eq!(short.find("..."), full.find("0123456789abcdef"));
-        assert!(prepare(b"\x89PNG", &h("image/png"), false).image.is_some());
+        assert!(prepare(b"\x89PNG", &h("image/png"), false, None).image.is_some());
     }
 
     #[test]
     fn a_clipped_character_keeps_the_text() {
         let s = "é".repeat(DISPLAY_CAP / 2 + 10);
-        let b = prepare(format!("x{s}").as_bytes(), &h("text/plain"), false);
+        let b = prepare(format!("x{s}").as_bytes(), &h("text/plain"), false, None);
         assert_eq!(b.raw.unwrap().len(), DISPLAY_CAP - 1);
         assert_eq!(b.notes.len(), 1);
     }

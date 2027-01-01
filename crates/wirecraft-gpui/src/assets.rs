@@ -9,8 +9,8 @@ use gpui_kit::*;
 icon_assets!(
     Extra,
     [
-        Activity, AppWindow, ArrowDownToLine, ArrowUpDown, ArrowUpFromLine, CircleDot, CirclePause, Clock, CodeXml, Download, FileDiff, Funnel,
-        Keyboard, Link, ListFilter, Lock, LockOpen, MapPin, Monitor, OctagonPause, Pencil, Pin, Plug, Repeat, Route, Save,
+        Activity, AppWindow, Ban, Braces, ArrowDownToLine, ArrowUpDown, ArrowUpFromLine, CircleDot, CirclePause, Clock, CodeXml, Download, FileDiff, Funnel,
+        Keyboard, Link, ListChecks, ListFilter, Lock, LockOpen, MapPin, Monitor, OctagonPause, Pencil, Pin, Plug, Repeat, Route, Save,
         Send, Shield, ShieldAlert, ShieldCheck, Smartphone, SunMoon, Timer, Trash, Upload, WandSparkles
     ]
 );

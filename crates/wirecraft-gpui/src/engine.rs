@@ -11,9 +11,9 @@ use futures::channel::mpsc;
 use parking_lot::RwLock;
 use tokio::sync::broadcast::error::RecvError;
 use wirecraft_backend::settings::Settings;
-use wirecraft_backend::{charles, har, system};
+use wirecraft_backend::{charles, har, sysproxy, system};
 use wirecraft_core::store::Headers;
-use wirecraft_core::{CaInfo, CertAuthority, InterceptConfig, Proxy, ProxyOptions, Rules, Store, StoreEvent};
+use wirecraft_core::{CaInfo, CertAuthority, InterceptConfig, Proxy, ProxyOptions, Rules, Schemas, Store, StoreEvent};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_FLOWS: usize = 200_000;
@@ -63,6 +63,7 @@ pub struct Engine {
     proxy: RwLock<Option<Arc<Proxy>>>,
     proxy_error: RwLock<Option<String>>,
     settings: RwLock<Settings>,
+    schemas: RwLock<Arc<Schemas>>,
     /// True when WireCraft turned the system proxy on, so it gets switched off again on quit.
     owns_system_proxy: AtomicBool,
 }
@@ -93,6 +94,7 @@ impl Engine {
             proxy: RwLock::new(None),
             proxy_error: RwLock::new(None),
             settings: RwLock::new(settings),
+            schemas: Default::default(),
             owns_system_proxy: AtomicBool::new(owned),
         }))
     }
@@ -272,15 +274,31 @@ impl Engine {
     }
 
     /// Blocking.
-    pub fn set_system_proxy(&self, on: bool) -> R<system::SystemProxy> {
-        let (port, bypass) = {
-            let s = self.settings.read();
-            (s.port, s.system_proxy_bypass.clone())
-        };
-        let r = system::set_system_proxy(on, port, &bypass)?;
+    pub fn set_system_proxy(&self, on: bool) -> R<sysproxy::SystemProxy> {
+        let s = self.settings();
+        if !on {
+            let r = sysproxy::disable(s.port, s.system_proxy_before.as_ref())?;
+            self.own_system_proxy(false, None);
+            return Ok(r);
+        }
+        if !self.status().running() {
+            return Err("The proxy isn't running, so nothing would reach the internet".into());
+        }
+        // written down first: after a crash in between, the next launch can still undo it
+        if !self.owns_system_proxy() {
+            // a system that already points here has nothing worth going back to
+            let before = if sysproxy::status(s.port).enabled { None } else { sysproxy::snapshot() };
+            self.own_system_proxy(true, before);
+        }
+        sysproxy::enable(s.port, &s.system_proxy_bypass).inspect_err(|_| self.restore_system_proxy())
+    }
+
+    fn own_system_proxy(&self, on: bool, before: Option<serde_json::Value>) {
         self.owns_system_proxy.store(on, Ordering::Relaxed);
-        self.edit_settings(|s| s.system_proxy_owned = on);
-        Ok(r)
+        self.edit_settings(|s| {
+            s.system_proxy_owned = on;
+            s.system_proxy_before = before;
+        });
     }
 
     /// Blocking: switch the OS proxy off if WireCraft turned it on (quit, or a proxy that can't start).
@@ -291,6 +309,18 @@ impl Engine {
                 Err(e) => tracing::warn!("restoring system proxy: {e}"),
             }
         }
+    }
+
+    // ------------------------------------------------------------ .proto files
+
+    pub fn schemas(&self) -> Arc<Schemas> {
+        self.schemas.read().clone()
+    }
+
+    /// Blocking: read the .proto files again.
+    pub fn load_schemas(&self) {
+        let new = Schemas::load(&self.settings().proto_paths);
+        *self.schemas.write() = Arc::new(new);
     }
 
     // ------------------------------------------------------------ certificate
@@ -310,7 +340,7 @@ impl Engine {
         system::install_system(&self.ca_info().dir)
     }
 
-    /// Blocking, Linux: Chrome and Firefox keep lists of their own there.
+    /// Blocking: Firefox keeps a list of its own, and on Linux Chrome does too.
     pub fn install_nss(&self, firefox: bool) -> R<String> {
         system::install_nss(&self.ca_info().dir, firefox)
     }

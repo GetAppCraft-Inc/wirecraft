@@ -12,7 +12,7 @@ export class Footer {
   protected readonly links = [
     { label: 'Source', url: REPO },
     { label: 'Releases', url: REPO + '/releases' },
-    { label: 'Tasks', url: `${REPO}/blob/main/TASKS.md` },
+    { label: 'What’s left to do', url: `${REPO}/blob/main/TASKS.md` },
     { label: 'Report a problem', url: `${REPO}/issues` },
   ];
 }

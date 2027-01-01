@@ -7,15 +7,17 @@ import { Filters } from '../filters/filters';
 import { Hero } from '../hero/hero';
 import { Platforms } from '../platforms/platforms';
 import { Questions } from '../questions/questions';
-import { describePage } from '../seo';
+import { describeApp, describePage } from '../seo';
+import { Start } from '../start/start';
 
 @Component({
   selector: 'app-home',
-  imports: [Hero, Filters, Features, Platforms, Download, Build, Questions],
+  imports: [Hero, Start, Filters, Features, Platforms, Download, Build, Questions],
   template: `
     <a class="skip" href="#main">Skip to content</a>
     <main id="main">
       <app-hero />
+      <app-start />
       <app-filters />
       <app-features />
       <app-platforms />
@@ -32,5 +34,6 @@ export class Home {
       'WireCraft is an open-source desktop HTTPS debugging proxy with a Rust core. Capture, inspect, rewrite and replay HTTP, WebSocket and gRPC traffic on your own machine.',
       '/',
     );
+    describeApp();
   }
 }

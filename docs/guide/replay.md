@@ -11,11 +11,11 @@ description: Send requests again, compare two of them, copy them as code, and sa
 
 ## Compare two requests
 
-Select two rows with `Ctrl` and a click, then press `D`. Headers and bodies are compared line by line, and each tab shows how many lines differ.
+Select two rows with `Ctrl` and a click, then press `D` or choose **Compare** in the toolbar. Headers and bodies are compared line by line, and each tab shows how many lines differ.
 
 ## Copy as code
 
-Right-click a request and choose **Copy as** for cURL, fetch, Python, Go, reqwest or HTTPie. `Ctrl+Shift+C` copies it as cURL.
+Right-click a request and choose **Copy as** for cURL, PowerShell, fetch, Python, Go, reqwest or HTTPie. `Ctrl+Shift+C` copies it as cURL.
 
 > **Look before you share it.** The copy has everything that was sent, including cookies and tokens. The same goes for HAR files.
 

@@ -777,7 +777,7 @@ impl Render for RulesPanel {
                 let form = self.render_form(&rule, &p, cx);
                 div().id("rule-form").size_full().child(v_flex().p_4().gap_4().children(head).child(form)).overflow_y_scrollbar().into_any_element()
             }
-            None => empty(name, format!("No {} rules yet", title.to_lowercase()), "Add one here, or right-click a request in the table to start from it.", &p).into_any_element(),
+            None => empty(name, format!("No {}{} yet", title.to_lowercase(), if title.ends_with('s') { "" } else { " rules" }), "Add one here, or right-click a request in the table to start from it.", &p).into_any_element(),
         };
         let content = v_flex()
             .size_full()

@@ -88,7 +88,7 @@ function render(name) {
       },
       codespan({ text }) {
         // `Ctrl+Enter` → keys
-        if (/^((Ctrl|Alt|Shift|Cmd|Option)(\+\S+)*|F\d+|Enter|Space|Esc|Del|Home|End|\?|[RPEBD])$/.test(text)) {
+        if (/^((Ctrl|Alt|Shift|Cmd|Option)(\+\S+)*|F\d+|Enter|Space|Delete|Esc|Del|Home|End|\?|[RPEBD])$/.test(text)) {
           return text.split(/\+(?=.)/).map((k) => `<kbd>${escape(k)}</kbd>`).join('+');
         }
         return `<code>${escape(text)}</code>`;

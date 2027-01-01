@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-8b93ff?style=flat-square">
+  <img alt="Version 0.3.0" src="https://img.shields.io/badge/version-0.3.0-8b93ff?style=flat-square">
   <img alt="Rust core" src="https://img.shields.io/badge/core-Rust-b7410e?style=flat-square&logo=rust">
   <img alt="Linux · macOS · Windows" src="https://img.shields.io/badge/Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-native-0EA5C6?style=flat-square">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a3a3a?style=flat-square">
@@ -33,7 +33,7 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/shot-1-hero.png" alt="WireCraft in its dark theme: sources grouped by app and host, a table of 21 requests with status, type, size and duration, the last one paused at a breakpoint, and the inspector with the request headers and the formatted JSON response" width="100%">
+  <img src="docs/images/shot-1-hero.png" alt="WireCraft in its dark theme: sources grouped by app and host, a table of 24 requests with status, type, size and duration, one of them failed, and the inspector with the request headers and the formatted JSON response" width="100%">
   <br><sub><b>The workspace</b>: traffic grouped by app and host, the request table and the inspector · sample traffic</sub>
 </p>
 
@@ -71,8 +71,8 @@
   <p align="center"><sub><b>Scripts</b>: sandboxed JavaScript on matching requests and responses, checked as you type</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-3-grpc.png" alt="A gRPC call to demo.Greeter/SayHello: the response is shown as numbered fields, a varint, a string, a nested message and bytes" width="100%">
-  <p align="center"><sub><b>gRPC and protobuf</b>: frames, compression and fields decoded without a .proto file</sub></p>
+  <img src="docs/images/shot-3-grpc.png" alt="A gRPC call to shop.v1.Catalog/GetProduct: the response is shown as JSON with the field names of its .proto file" width="100%">
+  <p align="center"><sub><b>gRPC and protobuf</b>: messages by name with your .proto files, by field number without them</sub></p>
 </td>
 </tr>
 <tr>
@@ -103,11 +103,11 @@
   <tr>
     <td width="50%" valign="top">
       <h3>Capture</h3>
-      An HTTP proxy and a SOCKS5 proxy on the same port. HTTPS is intercepted with per-host certificates minted from your own root CA (by SNI, so IP-only clients work too), or passed through untouched for hosts you choose; certificate pinning and rejected handshakes show up as their own rows. HTTP/1.1 and HTTP/2 on both sides, WebSocket messages, gzip / deflate / brotli / zstd bodies decoded, HTTP/2 trailers kept. The client process is identified on Linux, so traffic groups by app as well as by domain and device.
+      HTTP, SOCKS4 and SOCKS5 proxies on the same port. HTTPS is intercepted with per-host certificates minted from your own root CA (by SNI, so IP-only clients work too), or passed through untouched for hosts you choose; certificate pinning and rejected handshakes show up as their own rows. HTTP/1.1 and HTTP/2 on both sides, WebSocket messages, gzip / deflate / brotli / zstd bodies decoded, HTTP/2 trailers kept. The program behind each connection is identified, so traffic groups by app as well as by domain and device.
     </td>
     <td width="50%" valign="top">
       <h3>Inspect</h3>
-      Headers, query, cookies, bodies (pretty, raw, hex and images), auth with JWT decoding, timing and TLS details. A filter language (<code>status:5xx host:*.api.com method:POST body:"error"</code>) with autocomplete, saved filters and quick chips for XHR, JS, CSS, images, media, WebSocket, gRPC, GraphQL and errors; full-text search through bodies.
+      Headers, query, cookies, bodies (pretty, raw, hex and images), auth with JWT decoding, timing and TLS details. gRPC and protobuf messages by field name once you add the <code>.proto</code> files. A filter language (<code>status:5xx host:*.api.com method:POST body:"error"</code>) with autocomplete, saved filters and quick chips for XHR, JS, CSS, images, media, WebSocket, gRPC, GraphQL and errors; full-text search through bodies.
     </td>
   </tr>
   <tr>
@@ -117,7 +117,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>Replay and compare</h3>
-      Repeat any request, edit and resend it in Compose, or copy it as cURL, fetch, Python, Go, reqwest or HTTPie. Compare two exchanges side by side. Save sessions, export HAR, and import HAR files or Charles JSON sessions (<code>.chlsj</code>).
+      Repeat any request, edit and resend it in Compose, or copy it as cURL, PowerShell, fetch, Python, Go, reqwest or HTTPie. Compare two exchanges side by side. Save sessions, export HAR, and import HAR files or Charles JSON sessions (<code>.chlsj</code>).
     </td>
   </tr>
 </table>
@@ -147,9 +147,9 @@ Handlers may be `async`. `context.state` persists between runs, and `console.log
 ## Under the hood
 
 - **Rust core** (`crates/wirecraft-core`): the proxy on hyper and rustls, the certificate authority (ECDSA P-256 via rcgen), the flow store, the rules engine, the WebSocket parser, the gRPC decoder and the QuickJS script runtime.
-- **Desktop app** (`crates/wirecraft-gpui`): drawn on the graphics card with [GPUI](https://www.gpui.rs), the interface framework of the Zed editor. No web view. The earlier Tauri interface is still in `src-tauri` and `src`.
+- **Desktop app** (`crates/wirecraft-gpui`): drawn on the graphics card with [GPUI](https://www.gpui.rs), the interface framework of the Zed editor. No web view.
 - **Streaming first:** bodies stream straight through to the client while a capped copy is kept for inspection; only rules that need the whole body (response rewrites, breakpoints, response scripts) buffer it, up to 32 MB.
-- **System integration:** installs the root certificate into the OS trust store (p11-kit, update-ca-certificates, macOS keychain, Windows) and NSS databases for Chrome and Firefox, and switches the GNOME or KDE system proxy on and off, restoring it when WireCraft quits.
+- **System integration:** installs the root certificate into the OS trust store (p11-kit, update-ca-certificates, macOS keychain, Windows) and for Chrome and Firefox, and switches the system proxy on Windows, macOS, GNOME and KDE, putting the earlier settings back when WireCraft quits.
 - **Headless:** `cargo run -p wirecraft-core --example headless -- 127.0.0.1:9090` runs the proxy without a window and prints each exchange; `WIRECRAFT_RULES=rules.json` loads rules.
 
 ## Get started
@@ -173,7 +173,7 @@ curl --socks5-hostname 127.0.0.1:9090 https://example.com
 ```
 
 > [!IMPORTANT]
-> **Status:** WireCraft is **alpha**. Capture, inspection and every rule tool work end to end and are covered by tests through the real proxy, but expect rough edges. Not yet supported: loading `.proto` schemas, SOCKS4 and SOCKS5 authentication, and reading Charles' binary `.chls` or Proxyman session files (export HAR or JSON from those apps instead). Please file issues.
+> **Status:** WireCraft is **alpha**. Capture, inspection and every rule tool work end to end and are covered by tests through the real proxy, but expect rough edges. Not yet supported: HTTP/3, and reading Charles' binary `.chls` or Proxyman session files (export HAR or JSON from those apps instead). Please file issues.
 
 ## Releases
 

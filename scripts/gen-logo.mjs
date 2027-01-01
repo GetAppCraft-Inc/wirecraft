@@ -1,5 +1,5 @@
 // Makes every app icon from the logo artwork, assets/app-icon/wirecraft-source.png.
-//   npm install --no-save sharp && node scripts/gen-logo.mjs && npx tauri icon assets/app-icon/wirecraft.png
+//   npm install --no-save sharp && node scripts/gen-logo.mjs
 // The artwork's tile is cut out of its background. Small icons show only the owl's face: the whole bird is a smudge there.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -37,7 +37,6 @@ for (const size of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) {
 }
 // in the app: the face beside the wordmark, the whole owl on the splash and welcome screens
 await sharp(face).resize(96, 96).webp({ quality: 92 }).toFile(join(out, "wirecraft-small.webp"));
-await sharp(full).resize(320, 320).webp({ quality: 92 }).toFile(join(root, "public/icon.webp"));
 // the website
 await sharp(full).resize(512, 512).webp({ quality: 92 }).toFile(join(root, "site/public/img/wirecraft.webp"));
 await at(32).png().toFile(join(root, "site/public/img/favicon.png"));

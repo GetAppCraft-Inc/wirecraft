@@ -1,4 +1,4 @@
-section { background: var(--night); color: #fff; display: grid; grid-template-columns: 4fr 7fr; gap: clamp(28px, 5vw, 80px); align-items: center; }
+section { background: var(--code); color: #fff; display: grid; grid-template-columns: 4fr 7fr; gap: clamp(28px, 5vw, 80px); align-items: center; }
 section > img { width: min(100%, 256px); }
 p { margin-top: 16px; color: #dbe1ea; }
 .code { position: relative; margin-top: 24px; background: var(--deep); border-radius: 8px; }

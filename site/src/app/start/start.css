@@ -1,0 +1,9 @@
+section { display: grid; grid-template-columns: 5fr 7fr; gap: clamp(24px, 4vw, 60px); align-items: center; padding-bottom: 0; }
+ol { margin: 28px 0 26px; padding: 0; list-style: none; counter-reset: step; }
+li { position: relative; padding-left: 54px; color: var(--soft); counter-increment: step; }
+li + li { margin-top: 22px; }
+li::before { content: counter(step); position: absolute; left: 0; top: 2px; width: 36px; height: 36px; border-radius: 50%; background: var(--peri); color: #14183a; font-weight: 700; line-height: 36px; text-align: center; }
+b { display: block; color: var(--ink); font-size: 19px; }
+img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--frame), 0 18px 40px -16px var(--shade); }
+
+@media (max-width: 860px) { section { grid-template-columns: minmax(0, 1fr); } }

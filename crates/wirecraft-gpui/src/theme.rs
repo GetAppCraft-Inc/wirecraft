@@ -92,6 +92,9 @@ pub fn apply(setting: &str, cx: &mut App) {
         t.mono_font_family = MONO_FONT.into();
         t.font_size = px(13.);
         t.mono_font_size = px(12.);
+        // at the top they would cover the filter and the address of the selected request
+        t.notification.placement = Anchor::BottomRight;
+        t.notification.margins.bottom = px(38.);
         t.radius = px(6.);
         t.radius_lg = px(10.);
         let mut code = (*t.highlight_theme).clone();

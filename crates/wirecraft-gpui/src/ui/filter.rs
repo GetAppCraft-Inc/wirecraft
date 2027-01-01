@@ -182,7 +182,7 @@ impl Workspace {
         self.flows.terms().iter().map(query::Term::to_query).collect::<Vec<_>>().join(" ")
     }
 
-    pub(super) fn render_filter_bar(&mut self, compact: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_filter_bar(&mut self, width: f32, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let p = pal(cx);
         let ws = cx.entity();
         let q = self.filter_text();
@@ -253,7 +253,9 @@ impl Workspace {
             )
             .when(open, |el| el.child(self.render_suggestions(&p, cx)));
 
-        let chips = CHIPS.iter().enumerate().filter(|(i, _)| !compact || *i < 5 || *i == CHIPS.len() - 1).map(|(i, (chip, name))| {
+        // in a narrow window only the types that were seen
+        let roomy = width >= 1120.;
+        let chips = CHIPS.iter().enumerate().filter(|(i, (chip, _))| roomy || self.filter.counts[*i] > 0 || [Chip::All, Chip::Errors, self.flows.chip].contains(chip)).map(|(i, (chip, name))| {
             let on = self.flows.chip == *chip;
             let n = self.filter.counts[i];
             let error = *chip == Chip::Errors && n > 0;

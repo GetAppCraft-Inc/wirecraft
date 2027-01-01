@@ -2,7 +2,7 @@
 title: Scripts
 description: Change or answer requests with JavaScript: the two functions, what they get, and the limits.
 ---
-A script runs on every request that [its pattern](rules.md#what-a-rule-matches) matches. It defines `onRequest`, `onResponse` or both. Open **Scripts** in the toolbar, or right-click a request and choose **New script…**.
+A script runs on every request that [its pattern](rules.md#what-a-rule-matches) matches. It defines `onRequest`, `onResponse` or both. Choose **Rules ▸ Scripts** in the toolbar, or right-click a request and choose **Script…**.
 
 ## Change a request
 

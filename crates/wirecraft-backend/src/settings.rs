@@ -21,6 +21,10 @@ pub struct Settings {
     /// WireCraft switched the OS proxy on and hasn't switched it off yet. Persisted so that after a crash or a
     /// kill the next launch still restores it on quit (or at once, if the proxy can't start).
     pub system_proxy_owned: bool,
+    /// The proxy settings the system had before that, to go back to.
+    pub system_proxy_before: Option<serde_json::Value>,
+    /// Folders and files with .proto definitions.
+    pub proto_paths: Vec<PathBuf>,
     /// Look for a new version in the background and download it.
     pub auto_update: bool,
 }
@@ -37,6 +41,8 @@ impl Default for Settings {
             favourites: vec![],
             rules: Rules { map_local_on: true, map_remote_on: true, rewrite_on: true, breakpoints_on: true, scripts_on: true, ..Default::default() },
             system_proxy_owned: false,
+            system_proxy_before: None,
+            proto_paths: vec![],
             auto_update: true,
         }
     }

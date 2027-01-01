@@ -4,7 +4,7 @@ description: Common problems and what to do about them.
 ---
 ## Nothing shows up
 
-- Look at the status bar at the bottom. It should say **Live** and show the port. Press `Ctrl+R` if recording is off.
+- Look at the status bar at the bottom. It should say **Listening on** and show the port. Press `Ctrl+R` if recording is off.
 - The app may not use the proxy. Try `curl -x http://127.0.0.1:9090 http://example.com`. If that shows up, [connect the app](connect.md).
 - A filter may hide it. Press `Esc` in the table to clear it.
 - Apps often skip the proxy for `localhost`. Use your computer's name or network address in the URL.
@@ -23,7 +23,7 @@ Windows' own curl asks whether a certificate was revoked, and a certificate made
 
 ## No internet after quitting
 
-A system or phone still uses WireCraft as its proxy. Turn that off in the [system's settings](connect.md#the-system-proxy) or [on the phone](phones.md#when-youre-done).
+WireCraft puts the system proxy back when it quits. If it was ended by force, it couldn't: start it again and quit it. If you set the proxy by hand, turn it off in the [system's settings](connect.md#the-system-proxy) or [on the phone](phones.md#when-youre-done).
 
 ## The port is in use
 

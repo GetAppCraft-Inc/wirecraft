@@ -142,6 +142,8 @@ pub fn sheet(
                 .px_4()
                 .gap_2()
                 .bg(p.raised)
+                // the frame doesn't clip its corners
+                .rounded_t(px(11.))
                 .border_b_1()
                 .border_color(p.border)
                 .child(glyph(name, 16., p.accent_text))

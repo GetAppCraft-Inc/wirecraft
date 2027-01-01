@@ -9,7 +9,8 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use wirecraft_backend::system::{self, SystemProxy, TrustEntry};
+use wirecraft_backend::sysproxy::{self, SystemProxy};
+use wirecraft_backend::system::{self, TrustEntry};
 use wirecraft_core::InterceptMode;
 
 use super::widgets::{bad, chip, dot, glyph, icon_button, info, job, label, mono, notify, ok, sheet};
@@ -25,16 +26,18 @@ pub enum Page {
     Certificate,
     Decryption,
     Devices,
+    Protobuf,
     Updates,
     About,
 }
 
-const PAGES: [(Page, &str, &str); 7] = [
+const PAGES: [(Page, &str, &str); 8] = [
     (Page::Welcome, "circle-check", "Get started"),
     (Page::General, "settings", "Proxy"),
     (Page::Certificate, "shield-check", "Certificate"),
     (Page::Decryption, "lock-open", "Decryption"),
     (Page::Devices, "smartphone", "Phones & devices"),
+    (Page::Protobuf, "braces", "Protobuf"),
     (Page::Updates, "download", "Updates"),
     (Page::About, "info", "About"),
 ];
@@ -86,11 +89,14 @@ impl Setup {
             }
         })
         .detach();
-        cx.subscribe(&bypass, |this, i, ev: &InputEvent, cx| {
-            if matches!(ev, InputEvent::Change) {
+        cx.subscribe_in(&bypass, window, |this, i, ev: &InputEvent, window, cx| match ev {
+            InputEvent::Change => {
                 let v = i.read(cx).value().to_string();
                 this.engine.edit_settings(|s| s.system_proxy_bypass = v);
             }
+            // the system has its own copy of the list
+            InputEvent::Blur | InputEvent::PressEnter { .. } if this.engine.owns_system_proxy() => this.system_proxy(true, window, cx),
+            _ => {}
         })
         .detach();
         for list in [&listed, &never] {
@@ -120,7 +126,7 @@ impl Setup {
     }
 
     fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        job(&self.engine.clone(), window, cx, |e| (e.trust_status(), system::system_proxy_status(e.settings().port)), |this, (trust, system), _, cx| {
+        job(&self.engine.clone(), window, cx, |e| (e.trust_status(), sysproxy::status(e.settings().port)), |this, (trust, system), _, cx| {
             let trusted = trust.iter().find(|t| t.id == "system").map(|t| t.state == "trusted");
             this.trust = Some(trust);
             this.system = Some(system);
@@ -183,9 +189,9 @@ impl Setup {
     }
 
     fn install_nss(&mut self, name: &'static str, firefox: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.run(name, window, cx, move |e| e.install_nss(firefox), |_, r, window, cx| match r {
-            Ok(m) => notify(ok, "Certificate imported", m, window, cx),
-            Err(e) => notify(bad, "The certificate wasn't imported", e, window, cx),
+        self.run(name, window, cx, move |e| e.install_nss(firefox), move |_, r, window, cx| match r {
+            Ok(m) => notify(ok, if firefox { "Firefox is set up" } else { "Chrome is set up" }, m, window, cx),
+            Err(e) => notify(bad, "That didn't work", e, window, cx),
         });
     }
 
@@ -247,7 +253,7 @@ impl Setup {
     fn proxy_line(&self, cx: &App) -> (bool, String) {
         let st = &self.ws.read(cx).status;
         match (&st.addr, &st.error) {
-            (Some(a), _) => (true, format!("Listening on {}:{}", if st.listen_all { "every address".to_string() } else { a.ip().to_string() }, a.port())),
+            (Some(a), _) => (true, format!("Listening on {}, port {}", if st.listen_all { "every address".to_string() } else { a.ip().to_string() }, a.port())),
             (None, Some(e)) => (false, e.clone()),
             (None, None) => (false, "Not running".into()),
         }
@@ -363,7 +369,7 @@ impl Setup {
             .child(match &self.system {
                 Some(sys) if sys.supported => setting(
                     "System proxy",
-                    format!("Send the traffic of this computer through WireCraft ({}). It is switched off again when you quit.", sys.backend),
+                    format!("Send the traffic of this computer through WireCraft ({}). The earlier settings come back when you quit.", sys.backend),
                     Switch::new("system-proxy").small().checked(self.engine.owns_system_proxy()).on_click(cx.listener(|this, on: &bool, window, cx| this.system_proxy(*on, window, cx))),
                     p,
                 ),
@@ -423,14 +429,15 @@ impl Setup {
                     .child(Button::new("pem").ghost().label("Save as .pem").on_click(cx.listener(|this, _, window, cx| this.export("wirecraft-root.pem", window, cx))))
                     .child(Button::new("der").ghost().label("Save as .cer").on_click(cx.listener(|this, _, window, cx| this.export("wirecraft-root.cer", window, cx)))),
             )
-            .when(cfg!(target_os = "linux"), |el| {
-                el.child(
-                    h_flex()
-                        .gap_2()
-                        .child(self.button("nss", "Also trust in Chrome").outline().on_click(cx.listener(|this, _, window, cx| this.install_nss("nss", false, window, cx))))
-                        .child(self.button("firefox", "Also trust in Firefox").outline().on_click(cx.listener(|this, _, window, cx| this.install_nss("firefox", true, window, cx)))),
-                )
-            })
+            .child(
+                h_flex()
+                    .gap_2()
+                    // elsewhere Chrome asks the system
+                    .when(cfg!(target_os = "linux"), |el| {
+                        el.child(self.button("nss", "Also trust in Chrome").outline().on_click(cx.listener(|this, _, window, cx| this.install_nss("nss", false, window, cx))))
+                    })
+                    .child(self.button("firefox", "Also trust in Firefox").outline().on_click(cx.listener(|this, _, window, cx| this.install_nss("firefox", true, window, cx)))),
+            )
             .when_some(self.verified.clone(), |el, r| {
                 let (name, color, soft, text) = match r {
                     Ok(t) => ("circle-check", p.ok, p.ok_soft, t),
@@ -543,6 +550,68 @@ impl Setup {
             .child(div().text_size(px(11.5)).text_color(p.text3).child("When you are done, set the device's proxy back to off: without WireCraft running it can't reach the internet."))
     }
 
+    fn add_protos(&mut self, folder: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let asked = cx.prompt_for_paths(PathPromptOptions { files: !folder, directories: folder, multiple: true, prompt: Some("Add".into()) });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = asked.await else { return };
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.edit_protos(window, cx, |v| {
+                    for p in paths {
+                        if !v.contains(&p) {
+                            v.push(p);
+                        }
+                    }
+                });
+            });
+        })
+        .detach();
+    }
+
+    fn edit_protos(&mut self, window: &mut Window, cx: &mut Context<Self>, f: impl FnOnce(&mut Vec<std::path::PathBuf>)) {
+        self.engine.edit_settings(|s| f(&mut s.proto_paths));
+        self.run("protos", window, cx, |e| e.load_schemas(), |this, _, window, cx| {
+            this.ws.update(cx, |ws, cx| ws.load_detail(window, cx));
+        });
+    }
+
+    fn protobuf(&self, p: &Pal, cx: &mut Context<Self>) -> Div {
+        let schemas = self.engine.schemas();
+        let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+        let rows = schemas.sources.iter().enumerate().map(|(i, s)| {
+            let path = s.path.clone();
+            let more = s.errors.len().saturating_sub(3);
+            v_flex()
+                .px_3()
+                .py_2()
+                .gap_1()
+                .border_b_1()
+                .border_color(p.line)
+                .child(
+                    h_flex()
+                        .gap_3()
+                        .child(glyph(if s.errors.is_empty() { "circle-check" } else { "circle-alert" }, 14., if s.errors.is_empty() { p.ok } else { p.warn }))
+                        .child(mono().flex_1().min_w_0().truncate().text_size(px(11.5)).child(s.path.display().to_string()))
+                        .child(div().flex_none().text_size(px(11.5)).text_color(p.text2).child(format!("{}, {}", count(s.services, "service"), count(s.messages, "message"))))
+                        .child(icon_button(("remove-proto", i), "trash", "Remove from this list").xsmall().on_click(cx.listener(move |this, _, window, cx| this.edit_protos(window, cx, |v| v.retain(|x| *x != path))))),
+                )
+                .children(s.errors.iter().take(3).map(|e| div().pl(px(26.)).text_size(px(11.5)).text_color(p.warn).child(e.clone())))
+                .when(more > 0, |el| el.child(div().pl(px(26.)).text_size(px(11.5)).text_color(p.text3).child(format!("and {} more", count(more, "problem")))))
+        });
+        let some = !schemas.sources.is_empty();
+        v_flex()
+            .gap_4()
+            .child(div().text_color(p.text2).child("Protobuf messages carry numbers instead of names. With the .proto files of a service, WireCraft shows its gRPC messages as JSON with the real field names."))
+            .child(
+                h_flex()
+                    .gap_2()
+                    .child(self.button("add-folder", "Add folder…").primary().on_click(cx.listener(|this, _, window, cx| this.add_protos(true, window, cx))))
+                    .child(self.button("add-file", "Add file…").outline().on_click(cx.listener(|this, _, window, cx| this.add_protos(false, window, cx))))
+                    .when(some, |el| el.child(self.button("protos", "Read again").ghost().on_click(cx.listener(|this, _, window, cx| this.edit_protos(window, cx, |_| {}))))),
+            )
+            .when(some, |el| el.child(v_flex().rounded(px(8.)).border_1().border_color(p.border).overflow_hidden().children(rows)))
+            .child(div().text_size(px(11.5)).text_color(p.text3).child("Add the folder that imports start from, so that files find each other. The files are only read, and read again at each launch."))
+    }
+
     fn updates(&self, p: &Pal, cx: &mut Context<Self>) -> Div {
         use updater::State;
         let state = self.ws.read(cx).update.clone();
@@ -641,6 +710,7 @@ impl Render for Setup {
             Page::Certificate => self.certificate(&p, cx),
             Page::Decryption => self.decryption(&p, cx),
             Page::Devices => self.devices(&p, cx),
+            Page::Protobuf => self.protobuf(&p, cx),
             Page::Updates => self.updates(&p, cx),
             Page::About => self.about(&p, cx),
         };

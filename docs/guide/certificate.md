@@ -28,7 +28,10 @@ The same page shows what trusts it already, and the command if you would rather 
 
 On Windows and macOS, Chrome and Edge use the system's certificates. On Linux, Chrome has its own store: choose **Also trust in Chrome**.
 
-Firefox has its own store everywhere. On Linux, **Also trust in Firefox** imports the certificate into your profiles. That needs `certutil`, from the package `libnss3-tools` or `nss`. Elsewhere, open `about:config` in Firefox and set `security.enterprise_roots.enabled` to `true`, so that it uses the system's certificates. Restart Firefox afterwards.
+Firefox has its own store everywhere. Choose **Also trust in Firefox**, then restart Firefox.
+
+- On Windows and macOS this tells Firefox to use the system's certificates as well, so install the certificate there too. It adds `security.enterprise_roots.enabled` to the file `user.js` in your Firefox profiles. Remove that line to undo it.
+- On Linux it imports the certificate into your profiles. That needs `certutil`, from the package `libnss3-tools` or `nss`.
 
 ## Node.js, Python and Java
 

@@ -19,11 +19,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::StreamExt as _;
+use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::component::{TitleBar, WindowExt as _, v_flex};
+use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{Sizable as _, TitleBar, WindowExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use wirecraft_core::{FlowState, Paused};
+use wirecraft_backend::sysproxy;
+use wirecraft_core::{Flow, FlowState, Paused};
 
 use crate::copyas;
 use crate::engine::{self, Engine, Feed, ProxyStatus, R, Session};
@@ -150,7 +153,10 @@ pub fn open(engine: Arc<Engine>, mut instance: Instance, cx: &mut App) -> Task<R
         .window
         .map(|[x, y, w, h]| Bounds::new(point(px(x), px(y)), size(px(w), px(h))))
         .filter(|b| fits(b, cx))
-        .unwrap_or_else(|| Bounds::centered(None, size(px(1320.), px(840.)), cx));
+        .unwrap_or_else(|| {
+            let screen = cx.primary_display().map_or(size(px(1440.), px(900.)), |d| d.bounds().size);
+            Bounds::centered(None, size(px(1440.).min(screen.width * 0.94), px(900.).min(screen.height * 0.88)), cx)
+        });
     let options = WindowOptions {
         window_bounds: Some(if saved.maximized { WindowBounds::Maximized(bounds) } else { WindowBounds::Windowed(bounds) }),
         window_min_size: Some(size(px(860.), px(520.))),
@@ -225,8 +231,10 @@ pub struct Workspace {
     /// Keep the newest request in view.
     pub follow: bool,
     pub menu_row: Option<u64>,
-    /// About how wide the table is.
+    /// How wide the table is.
     room: f32,
+    /// Too narrow for the inspector beside the table.
+    cramped: bool,
     pub inspector: inspector::Inspector,
     pub filter: filter::Filter,
     pub overlay: Option<Overlay>,
@@ -236,6 +244,8 @@ pub struct Workspace {
     pub status: ProxyStatus,
     /// Whether the system trusts the root certificate; `None` until that is known.
     pub trusted: Option<bool>,
+    /// Whether WireCraft can switch the proxy of this system.
+    pub system_proxy_supported: bool,
     pub paused: Vec<Paused>,
     pub rate: f32,
     last_total: u64,
@@ -319,11 +329,13 @@ impl Workspace {
             follow: true,
             menu_row: None,
             room: 0.,
+            cramped: false,
             overlay: None,
             overlay_return: None,
             overlay_focus: cx.focus_handle(),
             status,
             trusted: None,
+            system_proxy_supported: false,
             paused: vec![],
             rate: 0.,
             last_total: 0,
@@ -339,6 +351,9 @@ impl Workspace {
         this.refresh_trust(window, cx);
         this.refresh_sessions(window, cx);
         this.start_updates(window, cx);
+        if !this.engine.settings().proto_paths.is_empty() {
+            this.load_schemas(window, cx);
+        }
         if let Some(e) = this.status.error.clone() {
             cx.defer_in(window, move |_, window, cx| {
                 window.push_notification(bad(e.into()).title("The proxy didn't start").autohide(false), cx);
@@ -355,6 +370,7 @@ impl Workspace {
     fn on_feed(&mut self, f: Feed, window: &mut Window, cx: &mut Context<Self>) {
         let at_end = self.scroll.is_scrolled_to_end().unwrap_or(true);
         let mut reload = false;
+        let mut removed = false;
         match f {
             Feed::Resync => {
                 self.flows.reset(self.engine.store.summaries());
@@ -371,14 +387,18 @@ impl Workspace {
                                 self.paused = self.engine.breaks.list();
                             }
                         }
-                        Removed { .. } | Cleared => reload = true,
+                        Removed { .. } | Cleared => removed = true,
                     }
                 }
                 self.flows.apply(ev);
                 self.flows.settle();
             }
         }
-        if reload {
+        if removed {
+            self.bytes = self.engine.store.stats().1;
+            self.count(cx);
+        }
+        if reload || removed {
             let flows = &self.flows;
             self.multi.retain(|id| flows.get(*id).is_some());
             self.selected = self.selected.filter(|id| flows.get(*id).is_some());
@@ -418,8 +438,17 @@ impl Workspace {
     }
 
     pub fn refresh_trust(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        job(&self.engine.clone(), window, cx, |e| e.trust_status(), |this, t, _, cx| {
+        job(&self.engine.clone(), window, cx, |e| (e.trust_status(), sysproxy::status(e.settings().port)), |this, (t, system), _, cx| {
             this.trusted = t.iter().find(|t| t.id == "system").map(|t| t.state == "trusted");
+            this.system_proxy_supported = system.supported;
+            cx.notify();
+        });
+    }
+
+    /// Read the .proto files again, and show the selected request with them.
+    pub fn load_schemas(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        job(&self.engine.clone(), window, cx, |e| e.load_schemas(), |this, _, window, cx| {
+            this.load_detail(window, cx);
             cx.notify();
         });
     }
@@ -596,17 +625,52 @@ impl Workspace {
     pub fn delete(&mut self, ids: Vec<u64>, window: &mut Window, cx: &mut Context<Self>) {
         // the row below takes the selection, as in a mail program
         let next = ids.iter().filter_map(|id| self.flows.position(*id)).max().and_then(|i| self.flows.visible.get(i + 1)).copied();
-        self.engine.store.remove(&ids);
+        let pinned = self.flows.ctx.pinned.clone();
+        let removed = self.engine.store.remove(&ids);
         if let Some(n) = next {
             self.select(n, window, cx);
         }
+        self.offer_undo("Deleted", removed, pinned, window, cx);
         cx.notify();
     }
 
-    pub fn clear(&mut self, cx: &mut Context<Self>) {
-        self.engine.store.clear();
+    pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let pinned = self.flows.ctx.pinned.clone();
+        let removed = self.engine.store.clear();
         self.follow = true;
+        self.offer_undo("Cleared", removed, pinned, window, cx);
         cx.notify();
+    }
+
+    /// Removed requests can be had back for as long as the message is there.
+    fn offer_undo(&self, what: &str, removed: Vec<Flow>, pinned: std::collections::HashSet<u64>, window: &mut Window, cx: &mut Context<Self>) {
+        struct Undo;
+        let n = removed.len();
+        if n == 0 {
+            return;
+        }
+        let ws = cx.entity();
+        let removed = std::rc::Rc::new(std::cell::RefCell::new(Some((removed, pinned))));
+        let message = info(format!("{what} {} request{}", format::int(n), if n == 1 { "" } else { "s" }).into())
+            .id::<Undo>()
+            .action(move |_, _, cx| {
+                let (ws, removed) = (ws.clone(), removed.clone());
+                Button::new("undo").small().outline().label("Undo").on_click(cx.listener(move |message, _, window, cx| {
+                    if let Some((flows, pinned)) = removed.take() {
+                        ws.update(cx, |ws, cx| ws.restore(flows, pinned, cx));
+                    }
+                    message.dismiss(window, cx);
+                }))
+            })
+            .timeout(Some(Duration::from_secs(10)));
+        window.push_notification(message, cx);
+    }
+
+    fn restore(&mut self, flows: Vec<Flow>, pinned: std::collections::HashSet<u64>, cx: &mut Context<Self>) {
+        self.engine.store.restore(flows);
+        self.flows.ctx.pinned.extend(pinned);
+        self.flows.reset(self.engine.store.summaries());
+        self.count(cx);
     }
 
     /// Ask where to save, then run `write` on that path in the background.
@@ -684,9 +748,21 @@ impl Workspace {
 
     pub fn toggle_system_proxy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let on = !self.engine.owns_system_proxy();
-        job(&self.engine, window, cx, move |e| e.set_system_proxy(on), |_, r, window, cx| {
+        job(&self.engine, window, cx, move |e| e.set_system_proxy(on), |this, r, window, cx| {
             match r {
-                Ok(s) => notify(ok, if s.enabled { "System proxy on" } else { "System proxy off" }, s.backend, window, cx),
+                Ok(s) if s.enabled && this.trusted == Some(false) => {
+                    let ws = cx.entity();
+                    let message = Notification::warning("Browsers will warn about every HTTPS page until this computer trusts WireCraft's certificate.").title("System proxy on").action(move |_, _, cx| {
+                        let ws = ws.clone();
+                        Button::new("trust").small().primary().label("Certificate…").on_click(cx.listener(move |message, _, window, cx| {
+                            ws.update(cx, |ws, cx| ws.open_setup(setup::Page::Certificate, window, cx));
+                            message.dismiss(window, cx);
+                        }))
+                    });
+                    window.push_notification(message, cx);
+                }
+                Ok(s) if s.enabled => notify(ok, "System proxy on", "The traffic of this computer now goes through WireCraft, until you switch it off or quit.", window, cx),
+                Ok(_) => notify(ok, "System proxy off", "The earlier settings are back.", window, cx),
                 Err(e) => notify(bad, "Couldn't change the system proxy", e, window, cx),
             }
             cx.notify();
@@ -743,7 +819,7 @@ impl Workspace {
     pub fn compare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids: Vec<u64> = self.multi.iter().copied().collect();
         let [a, b] = ids[..] else {
-            return notify(info, "Select two requests to compare", "Ctrl+click a second row, then choose Compare.", window, cx);
+            return notify(info, "Select two requests to compare", if cfg!(target_os = "macos") { "⌘-click a second row, then choose Compare." } else { "Ctrl+click a second row, then choose Compare." }, window, cx);
         };
         if let (Some(a), Some(b)) = (self.engine.store.get(a), self.engine.store.get(b)) {
             let ws = cx.entity();
@@ -911,7 +987,7 @@ pub fn downloads_dir() -> PathBuf {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = pal(cx);
-        let compact = window.viewport_size().width < px(1340.);
+        let width = f32::from(window.viewport_size().width);
         let main = self.render_main(window, cx);
         let overlay = self.overlay.as_ref().map(|o| {
             let top = matches!(o, Overlay::Palette(_));
@@ -948,7 +1024,7 @@ impl Render for Workspace {
             .font_family(UI_FONT)
             .text_size(px(13.))
             .on_action(cx.listener(|this, _: &ToggleRecording, _, cx| this.toggle_recording(cx)))
-            .on_action(cx.listener(|this, _: &ClearAll, _, cx| this.clear(cx)))
+            .on_action(cx.listener(|this, _: &ClearAll, window, cx| this.clear(window, cx)))
             .on_action(cx.listener(|this, _: &FocusFilter, window, cx| this.filter.focus(window, cx)))
             .on_action(cx.listener(|this, _: &OpenPalette, window, cx| this.open_palette(window, cx)))
             .on_action(cx.listener(|this, _: &ExportHar, window, cx| this.export_har(None, window, cx)))
@@ -967,8 +1043,8 @@ impl Render for Workspace {
                 }
             }))
             .on_drop(cx.listener(|this, files: &ExternalPaths, window, cx| this.import(files.paths().to_vec(), window, cx)))
-            .child(self.render_toolbar(compact, window, cx))
-            .child(self.render_filter_bar(compact, window, cx))
+            .child(self.render_toolbar(width, cx))
+            .child(self.render_filter_bar(width, window, cx))
             .child(main)
             .child(self.render_status_bar(cx))
             .children(overlay)

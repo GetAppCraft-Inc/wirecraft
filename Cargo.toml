@@ -1,11 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/wirecraft-core", "crates/wirecraft-backend", "crates/wirecraft-gpui", "src-tauri", "xtask"]
-# without the earlier Tauri interface, which needs WebKitGTK and a built frontend
-default-members = ["crates/wirecraft-core", "crates/wirecraft-backend", "crates/wirecraft-gpui", "xtask"]
+members = ["crates/wirecraft-core", "crates/wirecraft-backend", "crates/wirecraft-gpui", "xtask"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/GetAppCraft-Inc/wirecraft"
@@ -15,7 +13,8 @@ wirecraft-core = { path = "crates/wirecraft-core" }
 wirecraft-backend = { path = "crates/wirecraft-backend" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# bodies are shown with their keys in the order they came in
+serde_json = { version = "1", features = ["preserve_order"] }
 anyhow = "1"
 tracing = "0.1"
 parking_lot = "0.12"

@@ -8,7 +8,7 @@ The first start shows three steps.
 
 1. **The proxy.** It is already running on port 9090. If something else uses that port, choose another one.
 2. **The certificate.** Choose **Install certificate** and allow the change. [What this does](certificate.md)
-3. **Your programs.** [Point them at WireCraft](connect.md), or try it with the command below first.
+3. **Your programs.** Choose **Use as system proxy** to capture everything, [connect a single program](connect.md), or try it with the command below first.
 
 Choose **Start capturing** to close this. You can come back with the settings button in the toolbar.
 

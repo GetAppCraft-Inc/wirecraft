@@ -61,7 +61,7 @@ jobs:
         run: |
           version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wirecraft").version')
           app=true package=false macos=false release=
-          other='^(site/|docs/|design/|src/|src-tauri/|public/|[^/]*\.md$|$)' # the last one: no file at all
+          other='^(site/|docs/|design/|[^/]*\.md$|$)' # the last one: no file at all
           case $GITHUB_EVENT_NAME in
             workflow_dispatch)
               if [ -n "$MACOS_FOR" ]; then
