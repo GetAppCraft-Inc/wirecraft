@@ -19,7 +19,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/tanmaysinghx/xwire/releases"><b>Download</b></a> ·
+  <a href="https://getappcraft-inc.github.io/wirecraft/#download"><b>Download</b></a> ·
+  <a href="https://getappcraft-inc.github.io/wirecraft/">Website</a> ·
+  <a href="https://getappcraft-inc.github.io/wirecraft/docs/">Documentation</a> ·
   <a href="#a-look-around">A look around</a> ·
   <a href="#features">Features</a> ·
   <a href="#scripts">Scripts</a> ·
@@ -152,11 +154,11 @@ Handlers may be `async`. `context.state` persists between runs, and `console.log
 
 ## Get started
 
-Download an installer for Linux (AppImage, `.deb`, `.rpm`), macOS or Windows from the [releases page](https://github.com/tanmaysinghx/xwire/releases), or build from source:
+Download an installer for Linux (AppImage, `.deb`, `.rpm`), macOS or Windows from the [releases page](https://github.com/GetAppCraft-Inc/wirecraft/releases), or build from source:
 
 ```sh
-git clone https://github.com/tanmaysinghx/xwire
-cd xwire
+git clone https://github.com/GetAppCraft-Inc/wirecraft
+cd wirecraft
 npm ci
 npx tauri dev            # the desktop app, with hot reload
 npx tauri build          # installers in target/release/bundle/
@@ -178,15 +180,9 @@ curl --socks5-hostname 127.0.0.1:9090 https://example.com
 
 ## Releases
 
-WireCraft follows [SemVer](https://semver.org); the version lives in one place (`[workspace.package]` in `Cargo.toml`) and `cargo xtask version set <x.y.z>` updates everything else.
+Every change to the app on `main` is checked, built for Windows and Linux and published as a [release](https://github.com/GetAppCraft-Inc/wirecraft/releases) with `SHA256SUMS.txt`; the macOS download is added when its build is done. Versions follow [SemVer](https://semver.org): the patch number goes up by itself, and a higher version in `Cargo.toml` (`cargo xtask version set <x.y.z>`) starts a new minor or major one. The details are in [`docs/releasing.md`](docs/releasing.md).
 
-| Channel | How | When |
-|---|---|---|
-| **Stable** | `vX.Y.Z` GitHub Releases with installers and `SHA256SUMS.txt` | minor releases every one to two weeks while pre-1.0; patch releases for fixes |
-| **Release candidates** | `vX.Y.Z-rc.N`, marked pre-release | before releases that change the proxy core, certificates or settings |
-| **Nightly dry run** | builds every platform from `main` at 01:40 UTC, nothing published | every night |
-
-A release is cut by bumping the version on `main` and pushing `main` to the `release` branch; the workflow builds Linux, macOS and Windows installers into a draft release, which a maintainer checks and publishes. The details are in [`docs/releasing.md`](docs/releasing.md).
+The [website](https://getappcraft-inc.github.io/wirecraft/) is in [`site/`](site) and its documentation in [`docs/guide/`](docs/guide).
 
 ## Privacy
 

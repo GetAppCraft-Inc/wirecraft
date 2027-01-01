@@ -1,0 +1,16 @@
+<section class="band">
+  <h2>Type what you’re looking for</h2>
+  <p class="lead">Thousands of requests come down to the few that matter with one line. Put terms together to narrow it further, or start one with a minus to leave it out. <a routerLink="/docs/inspect" fragment="filter">All filters</a></p>
+  <dl>
+    @for (f of filters; track f.does) {
+      <div>
+        <dt>
+          @for (t of f.terms; track t.key) {
+            <code>{{ t.key }}<span>{{ t.value }}</span></code>
+          }
+        </dt>
+        <dd>{{ f.does }}</dd>
+      </div>
+    }
+  </dl>
+</section>

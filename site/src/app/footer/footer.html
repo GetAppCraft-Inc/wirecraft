@@ -1,0 +1,9 @@
+<footer>
+  <p>
+    <a routerLink="/docs">Documentation</a>
+    @for (link of links; track link.label) {
+      <a [href]="link.url">{{ link.label }}</a>
+    }
+  </p>
+  <p>Free and open source under the MIT licence. Only intercept traffic that you own or are allowed to inspect.</p>
+</footer>

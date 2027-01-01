@@ -1,0 +1,14 @@
+<section class="hero">
+  <div class="intro">
+    <h1>See every request your apps make</h1>
+    <div>
+      <p>WireCraft is a desktop HTTPS debugging proxy with a Rust core. Capture, inspect, rewrite and replay HTTP, WebSocket and gRPC traffic, all on your own machine.</p>
+      <p class="actions"><a class="btn" href="#download">Download</a><a class="btn line" routerLink="/docs">Read the docs</a></p>
+      <p class="note">{{ version ? 'Alpha ' + version : 'Alpha' }}, free and open source. {{ version && !macos ? 'For Windows and Linux, macOS is coming soon.' : 'For Windows, macOS and Linux.' }}</p>
+    </div>
+  </div>
+  <figure>
+    <img src="img/workspace.webp" width="1440" height="900" fetchpriority="high" alt="The WireCraft window: traffic grouped by app and host on the left, a table of 24 requests in the middle, and the headers and JSON response of the selected request on the right" />
+  </figure>
+  <p class="caption">Real requests from curl, Python and wget. One of them is held at a breakpoint.</p>
+</section>

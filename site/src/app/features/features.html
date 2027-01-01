@@ -1,0 +1,39 @@
+<section class="band tint" id="features">
+  <article>
+    <div>
+      <h2>Stop a request and change it</h2>
+      <p>Set a breakpoint on an endpoint and WireCraft holds the request or the response. Edit the URL, headers or body, then let it continue or abort it.</p>
+      <p><a routerLink="/docs/rules" fragment="breakpoints">How breakpoints work</a></p>
+    </div>
+    <img class="small" src="img/breakpoint.webp" width="470" height="436" loading="lazy" alt="A POST request held at a breakpoint, with Abort and Execute buttons and editable method, URL, headers and JSON body" />
+  </article>
+  <article>
+    <div>
+      <h2>Script what rules can’t do</h2>
+      <p>Write plain JavaScript that edits requests and responses, or answers them without a server. It runs in a sandbox with no network or file access, and a time limit.</p>
+      <p><a routerLink="/docs/scripts">Write a script</a></p>
+    </div>
+    <img src="img/scripts.webp" width="960" height="640" loading="lazy" alt="The Scripts tab with two scripts; the selected one adds a trace header to requests and a debug field to JSON responses" />
+  </article>
+  <article>
+    <div>
+      <h2>Read gRPC without the .proto file</h2>
+      <p>Messages are unpacked and decompressed, and shown as numbered fields with their types. Nested messages are guessed from the bytes.</p>
+      <p><a routerLink="/docs/inspect" fragment="grpc-and-protobuf">What you see for gRPC</a></p>
+    </div>
+    <img class="small" src="img/grpc.webp" width="470" height="300" loading="lazy" alt="A gRPC response shown as fields: a varint, a string, a nested message with two fields, and bytes" />
+  </article>
+  <article>
+    <div>
+      <h2>Find what changed between two calls</h2>
+      <p>Select two requests and press D. Headers that differ stand side by side, and bodies are compared line by line.</p>
+      <p><a routerLink="/docs/replay" fragment="compare-two-requests">Compare requests</a></p>
+    </div>
+    <img src="img/compare.webp" width="1100" height="680" loading="lazy" alt="Two responses compared: five different headers side by side, and a JSON body with removed lines in red and added lines in green" />
+  </article>
+  <ul>
+    @for (f of more; track f.title) {
+      <li><b>{{ f.title }}</b> {{ f.text }}</li>
+    }
+  </ul>
+</section>

@@ -6,7 +6,7 @@ members = ["crates/wirecraft-core", "src-tauri", "xtask"]
 version = "0.2.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/tanmaysinghx/xwire"
+repository = "https://github.com/GetAppCraft-Inc/wirecraft"
 
 [workspace.dependencies]
 wirecraft-core = { path = "crates/wirecraft-core" }

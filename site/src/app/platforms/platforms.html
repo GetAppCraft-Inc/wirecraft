@@ -1,0 +1,22 @@
+<section class="band" id="platforms">
+  <h2>What works on which system</h2>
+  <p class="lead">Capture, inspection and every rule work the same everywhere. What WireCraft sets up in the system for you doesn’t yet.</p>
+  <div class="scroll" tabindex="0">
+    <table>
+      <thead>
+        <tr><td></td><th scope="col">Windows</th><th scope="col">macOS</th><th scope="col">Linux</th></tr>
+      </thead>
+      <tbody>
+        @for (row of rows; track row.what) {
+          <tr>
+            <th scope="row">{{ row.what }}</th>
+            @for (cell of row.cells; track $index) {
+              <td [class.yes]="cell.startsWith('Yes')">{{ cell }}</td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="lead"><a routerLink="/docs/connect">Connect your apps by hand</a> where WireCraft can’t do it for you.</p>
+</section>
