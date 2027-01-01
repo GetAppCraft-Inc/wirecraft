@@ -30,11 +30,11 @@ status:5xx host:*.example.com -type:img
 
 With `*`, the pattern has to match the whole value. Without it, a part is enough. `*.example.com` also finds `example.com`.
 
-The chips below the field are quick filters by kind.
+The buttons beside the field are quick filters by kind.
 
 ## Bodies
 
-Bodies are decompressed for you (gzip, deflate, brotli and zstd). Depending on the content you can switch between pretty, raw, a JSON tree, hex and a preview of images and HTML.
+Bodies are decompressed for you (gzip, deflate, brotli and zstd). Depending on the content you can switch between pretty, raw, hex and a preview of images. Parts of JSON fold in and out with the arrows beside the line numbers.
 
 WireCraft keeps up to 16 MB of a body for you to read. The app always gets all of it.
 

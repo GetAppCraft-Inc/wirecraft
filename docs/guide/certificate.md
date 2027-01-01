@@ -8,11 +8,11 @@ WireCraft makes this root certificate on your machine the first time it starts. 
 
 > **Keep the key to yourself.** Whoever has it can read the traffic of every device that trusts the certificate. Don't copy the `ca` folder to other people or machines.
 
-![The certificate step: a tab for each system, the install button, the same command to run by hand, and the trust status](../../site/public/img/docs/certificate.webp)
+![The certificate page: the install button, a decryption test, and which programs trust the certificate](../../site/public/img/docs/certificate.webp)
 
 ## Trust it on this computer
 
-Open the certificate step: press `Ctrl+K` and choose **Root certificate setup…**. The install button does this:
+Open the certificate page: press `Ctrl+K` and choose **Root certificate…**. The install button does this:
 
 | System | What happens |
 |---|---|
@@ -20,19 +20,19 @@ Open the certificate step: press `Ctrl+K` and choose **Root certificate setup…
 | macOS | Adds it to the System keychain and asks for your password |
 | Linux | Adds it to the system's trust store and asks for your password |
 
-The same step shows the command, if you would rather run it yourself. **Trust status** on the right shows what trusts it already.
+The same page shows what trusts it already, and the command if you would rather run it yourself.
 
-To check it, open `https://wirecraft.check` in a browser that uses the proxy. WireCraft answers that address itself.
+**Test decryption** checks that it works. You can also open `https://wirecraft.check` in a browser that uses the proxy. WireCraft answers that address itself.
 
 ## Chrome and Firefox
 
-On Windows and macOS, Chrome and Edge use the system's certificates. On Linux, Chrome has its own store: choose **Also trust in Chrome (NSS)**.
+On Windows and macOS, Chrome and Edge use the system's certificates. On Linux, Chrome has its own store: choose **Also trust in Chrome**.
 
-Firefox has its own store everywhere. On Linux, the **Firefox** tab imports the certificate into your profiles. That needs `certutil`, from the package `libnss3-tools` or `nss`. Elsewhere, open `about:config` in Firefox and set `security.enterprise_roots.enabled` to `true`, so that it uses the system's certificates. Restart Firefox afterwards.
+Firefox has its own store everywhere. On Linux, **Also trust in Firefox** imports the certificate into your profiles. That needs `certutil`, from the package `libnss3-tools` or `nss`. Elsewhere, open `about:config` in Firefox and set `security.enterprise_roots.enabled` to `true`, so that it uses the system's certificates. Restart Firefox afterwards.
 
 ## Node.js, Python and Java
 
-These often bring their own list of certificates. Save the certificate with the **.pem** button, then point them to it.
+These often bring their own list of certificates. Save the certificate with **Save as .pem**, then point them to it.
 
 ```sh
 # Node.js
@@ -45,4 +45,4 @@ keytool -importcert -cacerts -alias wirecraft -file /path/to/wirecraft-root.pem
 
 ## Make a new one
 
-If the key might have leaked, choose **Regenerate…** in the certificate step. WireCraft makes a new root certificate, and everything that trusted the old one must trust the new one. Remove the old one from those systems and devices.
+If the key might have leaked, choose **Create a new root certificate…** on the certificate page. WireCraft makes a new root certificate, and everything that trusted the old one must trust the new one. Remove the old one from those systems and devices.

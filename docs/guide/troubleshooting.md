@@ -31,18 +31,14 @@ Another program listens on 9090. Close it, or [choose another port](connect.md#a
 
 ## The phone can't connect
 
-- Choose **All interfaces** in the proxy settings.
+- Turn on **Allow other devices** in the proxy settings.
 - Allow WireCraft in the computer's firewall. Windows asks the first time.
 - Check that both are on the same network, and that it isn't a guest network.
 
 ## The window stays blank on Linux
 
-This happens with some graphics drivers under Wayland. Start WireCraft like this:
-
-```sh
-WEBKIT_DISABLE_DMABUF_RENDERER=1 ./WireCraft-linux-x64.AppImage
-```
+WireCraft draws with the graphics card and needs a Vulkan driver. On Debian and Ubuntu it is in the package `mesa-vulkan-drivers`.
 
 ## Report a problem
 
-[Open an issue](https://github.com/GetAppCraft-Inc/wirecraft/issues) with your system, the version and what you did. The log helps: press `Ctrl+K` and choose **Open logs folder**. Read it first and take out anything private.
+[Open an issue](https://github.com/GetAppCraft-Inc/wirecraft/issues) with your system, the version and what you did. The log helps: press `Ctrl+K` and choose **Open the logs folder**. Read it first and take out anything private.

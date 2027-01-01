@@ -4,12 +4,13 @@ description: From a fresh install to a decrypted HTTPS request in a few minutes.
 ---
 ## Set it up
 
-The first start leads you through two steps.
+The first start shows three steps.
 
-1. **Root certificate.** Choose the install button and allow the change. [What this does](certificate.md)
-2. **Proxy and port.** Keep port 9090 unless something else uses it, and finish.
+1. **The proxy.** It is already running on port 9090. If something else uses that port, choose another one.
+2. **The certificate.** Choose **Install certificate** and allow the change. [What this does](certificate.md)
+3. **Your programs.** [Point them at WireCraft](connect.md), or try it with the command below first.
 
-You can skip both and come back later with the settings button in the toolbar.
+Choose **Start capturing** to close this. You can come back with the settings button in the toolbar.
 
 ## Send a request
 
@@ -33,7 +34,7 @@ If the row says it is a tunnel, or curl complains about the certificate, the roo
 
 1. Right-click the row and choose **Map local…**.
 2. Change the body to anything you like. Rules are saved as you type.
-3. Close the sheet with `Esc` and send the request again.
+3. Close the panel with `Esc` and send the request again.
 
 curl now prints your text. The server wasn't contacted.
 

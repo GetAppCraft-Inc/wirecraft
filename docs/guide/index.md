@@ -4,7 +4,7 @@ description: What WireCraft is, what it can and can't do today, and where to sta
 ---
 WireCraft is a debugging proxy for Windows, macOS and Linux. Your apps send their requests through it, and it shows you each one: headers, bodies, timing and TLS details. You can also hold, change, mock and repeat them.
 
-![The first screen: what WireCraft does, and the two steps to set it up](../../site/public/img/docs/welcome.webp)
+![The first screen: the proxy is running, then trust the certificate and point your programs at it](../../site/public/img/docs/welcome.webp)
 
 ## Where to start
 

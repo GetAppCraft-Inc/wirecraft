@@ -4,7 +4,9 @@ description: What WireCraft stores, where it is, and what goes over the network.
 ---
 ## What leaves your computer
 
-WireCraft has no account, no telemetry and no update check. It contacts the servers that your own apps ask for, the targets you enter in rules, and what you send from Compose.
+WireCraft has no account and no telemetry. It contacts the servers that your own apps ask for, the targets you enter in rules, and what you send from Compose.
+
+It also asks GitHub every six hours whether there is a new version, and downloads it. The request says nothing about you or your traffic, but GitHub sees your IP address, as with any download. You can switch it off under **Setup & settings ▸ Updates**. An update is installed only if it carries WireCraft's signature.
 
 ## What is stored
 

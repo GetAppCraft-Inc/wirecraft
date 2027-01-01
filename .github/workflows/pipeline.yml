@@ -37,6 +37,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: '0' # faster to compile and link, and a smaller cache
+  PACKAGER: '@crabnebula/packager@0.11.2'
 
 jobs:
   plan:
@@ -60,7 +61,7 @@ jobs:
         run: |
           version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "wirecraft").version')
           app=true package=false macos=false release=
-          other='^(site/|docs/|design/|[^/]*\.md$|$)' # the last one: no file at all
+          other='^(site/|docs/|design/|src/|src-tauri/|public/|[^/]*\.md$|$)' # the last one: no file at all
           case $GITHUB_EVENT_NAME in
             workflow_dispatch)
               if [ -n "$MACOS_FOR" ]; then
@@ -72,7 +73,7 @@ jobs:
               # checked out as its merge with main
               files=$(git diff --name-only HEAD^1 HEAD)
               if ! grep -qvE "$other" <<< "$files"; then app=false
-              elif grep -qE '^(\.github/|Cargo\.lock$|(.*/)?Cargo\.toml$|package(-lock)?\.json$|src-tauri/(tauri\.conf\.json$|icons/))' <<< "$files"; then package=true; fi ;;
+              elif grep -qE '^(\.github/|Cargo\.lock$|(.*/)?Cargo\.toml$|rust-toolchain\.toml$|crates/wirecraft-gpui/(build\.rs|icon\.))' <<< "$files"; then package=true; fi ;;
             push)
               # compared with the last release, not the last push: that one's run may have failed or been replaced
               last=$(git tag --sort=-v:refname | grep -m1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
@@ -89,21 +90,6 @@ jobs:
           esac
           printf '%s\n' "app=$app" "package=$package" "macos=$macos" "release=$release" "version=$version" | tee -a "$GITHUB_OUTPUT"
 
-  frontend:
-    needs: plan
-    if: needs.plan.outputs.app == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm run check -- --fail-on-warnings
-      - run: npm run build
-
   # beside the tests, not before them, so that nobody waits for one after the other
   lint:
     name: lint (${{ matrix.name }})
@@ -119,18 +105,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: System libraries for Tauri
+      - name: System libraries for GPUI
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev
+      - run: rustup show active-toolchain || rustup toolchain install # as rust-toolchain.toml says
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy --all-targets --locked -- -D warnings
 
   test:
     name: test (${{ matrix.name }})
@@ -146,16 +130,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: System libraries for Tauri
+      - name: System libraries for GPUI
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@stable
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev
+      - run: rustup show active-toolchain || rustup toolchain install # as rust-toolchain.toml says
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
-      - run: cargo test --workspace --locked
+      - run: cargo test --locked
 
   # at the same time as the tests; nothing is published before both are done.
   # The installers get names without a version, so that releases/latest/download/... links keep working.
@@ -179,20 +163,18 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - name: System libraries for Tauri
+      - name: System libraries for GPUI
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf rpm
-      - uses: dtolnay/rust-toolchain@stable
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libfuse2 rpm
+      - run: rustup show active-toolchain || rustup toolchain install # as rust-toolchain.toml says
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
       # after the cache, whose key is made from these files; the fetch because xtask works offline
       - name: Write the version into the build
         run: cargo fetch --locked && cargo xtask version set "$VERSION"
@@ -200,19 +182,23 @@ jobs:
         if: matrix.name == 'windows'
         run: |
           # an .msi can't have a version such as 0.3.0-rc.1
-          bundles=nsis,msi; [[ $VERSION == *-* ]] && bundles=nsis
-          rm -rf target/release/bundle dist-installers; mkdir dist-installers
-          npx tauri build --ci --bundles "$bundles"
-          cp target/release/bundle/nsis/*-setup.exe dist-installers/WireCraft-windows-x64-setup.exe
-          if [[ $bundles == *msi* ]]; then cp target/release/bundle/msi/*.msi dist-installers/WireCraft-windows-x64.msi; fi
+          formats=nsis,wix; [[ $VERSION == *-* ]] && formats=nsis
+          rm -rf target/packages dist-installers; mkdir dist-installers
+          cargo build --release --locked -p wirecraft
+          npx --yes "$PACKAGER" --release -p wirecraft --formats "$formats"
+          cp target/packages/*-setup.exe dist-installers/WireCraft-windows-x64-setup.exe
+          if [[ $formats == *wix* ]]; then cp target/packages/*.msi dist-installers/WireCraft-windows-x64.msi; fi
       - name: Package for Linux
         if: matrix.name == 'linux'
         run: |
-          rm -rf target/release/bundle dist-installers; mkdir dist-installers
-          npx tauri build --ci --bundles appimage,deb,rpm
-          cp target/release/bundle/appimage/*.AppImage dist-installers/WireCraft-linux-x64.AppImage
-          cp target/release/bundle/deb/*.deb dist-installers/WireCraft-linux-x64.deb
-          cp target/release/bundle/rpm/*.rpm dist-installers/WireCraft-linux-x64.rpm
+          rm -rf target/packages target/generate-rpm dist-installers; mkdir dist-installers
+          cargo build --release --locked -p wirecraft
+          npx --yes "$PACKAGER" --release -p wirecraft --formats appimage,deb
+          command -v cargo-generate-rpm || cargo install --locked cargo-generate-rpm
+          cargo generate-rpm -p crates/wirecraft-gpui
+          cp target/packages/*.AppImage dist-installers/WireCraft-linux-x64.AppImage
+          cp target/packages/*.deb dist-installers/WireCraft-linux-x64.deb
+          cp target/generate-rpm/*.rpm dist-installers/WireCraft-linux-x64.rpm
       - uses: actions/upload-artifact@v7
         with:
           name: wirecraft-${{ matrix.name }}
@@ -230,20 +216,16 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.macos_for || github.sha }}
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
-          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - run: rustup show active-toolchain || rustup toolchain install # as rust-toolchain.toml says
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           cache-on-failure: true
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
       - name: Write the version into the build
         run: cargo fetch --locked && cargo xtask version set "$VERSION"
       - name: Package for macOS (Apple silicon + Intel)
@@ -255,7 +237,7 @@ jobs:
           NOTARY_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           NOTARY_TEAM: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          # Tauri takes a variable that is set but empty for a certificate and fails, so they are only set when there is one
+          # a variable that is set but empty is taken for a certificate and fails, so they are only set when there is one
           if [ -n "$CERTIFICATE" ]; then
             export APPLE_CERTIFICATE=$CERTIFICATE APPLE_CERTIFICATE_PASSWORD=$CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY=$IDENTITY
             if [ -n "$NOTARY_ID" ]; then
@@ -265,9 +247,13 @@ jobs:
             echo "::warning::APPLE_CERTIFICATE is not set: the app gets an ad-hoc signature and is not notarized"
             export APPLE_SIGNING_IDENTITY=- # Apple silicon refuses to start unsigned code
           fi
-          rm -rf target/universal-apple-darwin/release/bundle dist-installers; mkdir dist-installers
-          npx tauri build --ci --target universal-apple-darwin --bundles app,dmg
-          cp target/universal-apple-darwin/release/bundle/dmg/*.dmg dist-installers/WireCraft-macos-universal.dmg
+          rm -rf target/packages dist-installers; mkdir -p dist-installers target/universal
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release --locked -p wirecraft --target $t; done
+          lipo -create -output target/universal/wirecraft target/{aarch64,x86_64}-apple-darwin/release/wirecraft
+          npx --yes "$PACKAGER" --release -p wirecraft --formats app,dmg --binaries-dir target/universal
+          cp target/packages/*.dmg dist-installers/WireCraft-macos-universal.dmg
+          # what the auto-update installs
+          tar -czf dist-installers/WireCraft-macos-universal.app.tar.gz -C target/packages WireCraft.app
       - uses: actions/upload-artifact@v7
         with:
           name: wirecraft-macos
@@ -323,7 +309,7 @@ jobs:
   # only after Windows and Linux have passed their checks and tests and built their installers
   publish-release:
     if: github.event_name == 'push' && needs.plan.outputs.release != ''
-    needs: [plan, frontend, lint, test, package]
+    needs: [plan, lint, test, package]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -340,7 +326,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.plan.outputs.release }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
+          # without the key the release is complete, but installed copies don't learn about it
+          if [ -n "$UPDATE_SIGNING_KEY" ]; then node scripts/update-manifest.mjs sign "$TAG" dist-installers
+          else echo "::warning::UPDATE_SIGNING_KEY is not set: WireCraft can't update itself to this release"; fi
           (cd dist-installers && sha256sum -- * > ../SHA256SUMS.txt)
           # a tag such as v0.3.0-rc.1 becomes a pre-release, which the website's "latest" links skip
           pre=(); [[ $TAG == *-* ]] && pre=(--prerelease)
@@ -364,13 +354,22 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ needs.plan.outputs.release }}
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: wirecraft-macos
           path: dist-installers
       - name: Add the macOS download and its checksum to the release
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          gh release download "$TAG" --pattern SHA256SUMS.txt
-          { grep -v macos SHA256SUMS.txt; (cd dist-installers && sha256sum -- *); } > sums && mv sums SHA256SUMS.txt
-          gh release upload "$TAG" SHA256SUMS.txt dist-installers/* --clobber
+          # all of them, because the signed list of updates covers every system
+          mkdir all && gh release download "$TAG" --dir all
+          rm -f all/SHA256SUMS.txt all/latest.json* && mv dist-installers/* all/
+          # without the key the release is complete, but installed copies don't learn about it
+          if [ -n "$UPDATE_SIGNING_KEY" ]; then node scripts/update-manifest.mjs sign "$TAG" all
+          else echo "::warning::UPDATE_SIGNING_KEY is not set: WireCraft can't update itself to this release"; fi
+          (cd all && sha256sum -- * > ../SHA256SUMS.txt)
+          gh release upload "$TAG" SHA256SUMS.txt all/*macos* --clobber
+          if [ -f all/latest.json ]; then gh release upload "$TAG" all/latest.json all/latest.json.sig --clobber; fi
           gh workflow run pipeline.yml --ref main -f website_only=true

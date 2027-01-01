@@ -1,0 +1,4 @@
+# GPUI needs a compiler newer than 1.99. Pinned so that every machine and the pipeline build with the same one.
+[toolchain]
+channel = "1.100.0"
+components = ["clippy"]

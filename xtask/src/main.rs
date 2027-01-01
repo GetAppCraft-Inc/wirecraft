@@ -3,7 +3,7 @@
 //!   version                 print the product version
 //!   version set <x.y.z>     set it everywhere (Cargo.toml, Cargo.lock, package.json, package-lock.json);
 //!                           pre-releases use a suffix: 0.3.0-rc.1
-//!   ci                      what CI runs: clippy, tests, svelte-check, frontend build
+//!   ci                      what CI runs: clippy and tests
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, exit};
@@ -93,10 +93,8 @@ fn version(args: &[String]) {
 }
 
 fn ci() {
-    run("cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]);
-    run("cargo", &["test", "--workspace"]);
-    run("npx", &["svelte-check", "--tsconfig", "./tsconfig.json", "--fail-on-warnings"]);
-    run("npm", &["run", "build"]);
+    run("cargo", &["clippy", "--all-targets", "--", "-D", "warnings"]);
+    run("cargo", &["test"]);
 }
 
 fn main() {

@@ -11,7 +11,7 @@ import { REPO } from '../links';
 })
 export class Build {
   protected readonly released = !!RELEASE;
-  protected readonly commands = `git clone ${REPO}\ncd wirecraft\nnpm ci\nnpx tauri dev`;
+  protected readonly commands = `git clone ${REPO}\ncd wirecraft\ncargo run -p wirecraft`;
   protected readonly copied = signal(false);
   private readonly code = viewChild.required<ElementRef<HTMLElement>>('code');
 

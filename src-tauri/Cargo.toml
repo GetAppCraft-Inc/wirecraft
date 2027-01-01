@@ -1,9 +1,9 @@
 [package]
-name = "wirecraft"
+name = "wirecraft-tauri"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Open-source native HTTPS debugging proxy"
+description = "The earlier Tauri interface of WireCraft"
 
 [lib]
 name = "wirecraft_app"
@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 wirecraft-core.workspace = true
+wirecraft-backend.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

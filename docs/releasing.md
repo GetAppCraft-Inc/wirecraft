@@ -4,7 +4,8 @@ Merge into `main`. When the app changed since the last release, [`pipeline.yml`]
 checks and tests it, builds the Windows and Linux installers, publishes them as a GitHub release and publishes the
 website again, which then shows the new version. **There is no draft to approve: a push to `main` is public.**
 
-Changes to `site/`, `docs/`, `design/` or the `.md` files in the main folder alone don't make a release.
+Changes to `site/`, `docs/`, `design/`, the earlier Tauri interface (`src/`, `src-tauri/`, `public/`) or the `.md` files in the
+main folder alone don't make a release.
 
 ## Versions
 
@@ -31,7 +32,7 @@ suffix (`-rc.2`), or none for the final one. Windows then gets only the `-setup.
 |---|---|---|
 | Windows x64 | windows-latest | `WireCraft-windows-x64-setup.exe`, `.msi` |
 | Linux x64 | ubuntu-22.04 | `WireCraft-linux-x64.AppImage`, `.deb`, `.rpm` |
-| macOS, Apple silicon and Intel | macos-latest | `WireCraft-macos-universal.dmg` |
+| macOS, Apple silicon and Intel | macos-latest | `WireCraft-macos-universal.dmg`, and `.app.tar.gz` for the auto-update |
 
 The names have no version, so that links to the latest release keep working. `SHA256SUMS.txt` has the checksums. The notes
 are [`release-notes.md`](../.github/release-notes.md) and the merged pull requests, grouped by label
@@ -47,12 +48,24 @@ A newer push to `main` replaces the run in progress, and its release has the cha
 Start **Pipeline** by hand from the Actions tab. It builds all installers, macOS included, and keeps them on the run without
 releasing anything. Pull requests that change the workflow, the dependencies or the bundle settings build them too.
 
+## Auto-update
+
+Every release carries `latest.json`, the version and the SHA-256 of each package, and `latest.json.sig`, a signature over it.
+WireCraft installs an update only if that signature matches the public key in `crates/wirecraft-gpui/src/updater.rs`. Installed
+copies look for the newest release every six hours; pre-releases are skipped.
+
+The private key is the repository secret `UPDATE_SIGNING_KEY`. Without it a release is published as usual, but installed
+copies don't learn about it, and the run says so. **Keep a backup of the key.** If it is lost, installed copies can't update
+themselves any more and people have to download the next version by hand. To make a new key, run
+`node scripts/update-manifest.mjs keygen <file>`, put the line it prints into `PUBLIC_KEY` and the file's content into the secret.
+
 ## Signing secrets
 
 All are optional repository secrets. Without them the Mac app gets an ad-hoc signature, and macOS asks before the first start.
 
 | Secret | Used for |
 |---|---|
+| `UPDATE_SIGNING_KEY` | The list of updates, see above |
 | `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` | macOS code signing (base64 `.p12`) |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | macOS notarization (app-specific password) |
 

@@ -21,6 +21,8 @@ pub struct Settings {
     /// WireCraft switched the OS proxy on and hasn't switched it off yet. Persisted so that after a crash or a
     /// kill the next launch still restores it on quit (or at once, if the proxy can't start).
     pub system_proxy_owned: bool,
+    /// Look for a new version in the background and download it.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -35,6 +37,7 @@ impl Default for Settings {
             favourites: vec![],
             rules: Rules { map_local_on: true, map_remote_on: true, rewrite_on: true, breakpoints_on: true, scripts_on: true, ..Default::default() },
             system_proxy_owned: false,
+            auto_update: true,
         }
     }
 }

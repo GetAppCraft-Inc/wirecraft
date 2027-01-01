@@ -25,14 +25,19 @@ fn migrate(legacy: &Path, dir: &Path) {
     }
 }
 
+/// `WIRECRAFT_HOME` replaces the platform folders: for a portable copy, or a test that must leave them alone.
+fn base(platform: Option<PathBuf>) -> Option<PathBuf> {
+    std::env::var_os("WIRECRAFT_HOME").filter(|p| !p.is_empty()).map(PathBuf::from).or(platform)
+}
+
 /// Application data: the root CA and saved sessions.
 pub fn data_dir() -> PathBuf {
-    app_dir(dirs::data_dir())
+    app_dir(base(dirs::data_dir()))
 }
 
 /// Settings.
 pub fn config_dir() -> PathBuf {
-    app_dir(dirs::config_dir())
+    app_dir(base(dirs::config_dir()))
 }
 
 #[cfg(test)]

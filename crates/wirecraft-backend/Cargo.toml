@@ -1,0 +1,17 @@
+[package]
+name = "wirecraft-backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "What every WireCraft interface needs beside the proxy: settings, OS integration, HAR and Charles files"
+
+[dependencies]
+wirecraft-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+base64 = "0.22"
+http = "1"
+bytes = "1"
+dirs = "6"
+time = { version = "0.3", features = ["formatting", "parsing"] }

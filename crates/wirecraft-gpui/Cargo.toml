@@ -1,0 +1,72 @@
+[package]
+name = "wirecraft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage = "https://getappcraft-inc.github.io/wirecraft/"
+repository.workspace = true
+authors = ["GetAppCraft"]
+description = "HTTPS debugging proxy"
+
+[features]
+# Lets a script click, type and take screenshots in a debug build (GPUI_KIT_DRIVER); never part of a release.
+driver = ["gpui-kit/driver"]
+
+[dependencies]
+wirecraft-core.workspace = true
+wirecraft-backend.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+parking_lot.workspace = true
+gpui-kit = { version = "1.2", features = ["tree-sitter", "tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
+futures = "0.3"
+regex = "1"
+http = "1"
+bytes = "1"
+base64 = "0.22"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# updates: one download over TLS, checked against a signed list
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+ring = "0.17"
+
+[build-dependencies]
+winresource = "0.1"
+
+# Installers: cargo build --release -p wirecraft && npx @crabnebula/packager@0.11.2 --release -p wirecraft
+[package.metadata.packager]
+product-name = "WireCraft"
+identifier = "dev.wirecraft.app"
+category = "DeveloperTool"
+copyright = "MIT License"
+license-file = "../../LICENSE"
+long-description = "See, understand and change the HTTP and HTTPS traffic of your programs."
+icons = ["icon.ico", "icon.icns", "../../assets/app-icon/hicolor/*/apps/dev.wirecraft.app.png"]
+out-dir = "../../target/packages"
+
+[package.metadata.packager.nsis]
+installer-mode = "currentUser"
+installer-icon = "icon.ico"
+
+[package.metadata.packager.macos]
+minimum-system-version = "11.0"
+
+[package.metadata.packager.deb]
+section = "devel"
+depends = ["libc6", "libfontconfig1", "libxkbcommon0", "libxkbcommon-x11-0", "libwayland-client0", "libx11-xcb1", "libxcb1", "libvulkan1"]
+
+# cargo generate-rpm -p crates/wirecraft-gpui
+[package.metadata.generate-rpm]
+name = "wirecraft"
+auto-req = "auto"
+assets = [
+    { source = "target/release/wirecraft", dest = "/usr/bin/wirecraft", mode = "755" },
+    { source = "wirecraft.desktop", dest = "/usr/share/applications/dev.wirecraft.app.desktop", mode = "644" },
+    { source = "../../assets/app-icon/hicolor/32x32/apps/dev.wirecraft.app.png", dest = "/usr/share/icons/hicolor/32x32/apps/dev.wirecraft.app.png", mode = "644" },
+    { source = "../../assets/app-icon/hicolor/128x128/apps/dev.wirecraft.app.png", dest = "/usr/share/icons/hicolor/128x128/apps/dev.wirecraft.app.png", mode = "644" },
+    { source = "../../assets/app-icon/hicolor/512x512/apps/dev.wirecraft.app.png", dest = "/usr/share/icons/hicolor/512x512/apps/dev.wirecraft.app.png", mode = "644" },
+]

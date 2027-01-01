@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/wirecraft-core", "src-tauri", "xtask"]
+members = ["crates/wirecraft-core", "crates/wirecraft-backend", "crates/wirecraft-gpui", "src-tauri", "xtask"]
+# without the earlier Tauri interface, which needs WebKitGTK and a built frontend
+default-members = ["crates/wirecraft-core", "crates/wirecraft-backend", "crates/wirecraft-gpui", "xtask"]
 
 [workspace.package]
 version = "0.2.0"
@@ -10,6 +12,7 @@ repository = "https://github.com/GetAppCraft-Inc/wirecraft"
 
 [workspace.dependencies]
 wirecraft-core = { path = "crates/wirecraft-core" }
+wirecraft-backend = { path = "crates/wirecraft-backend" }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

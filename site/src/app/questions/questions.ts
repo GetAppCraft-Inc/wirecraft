@@ -11,7 +11,7 @@ export class Questions {
   protected readonly questions = [
     {
       q: 'Does my traffic leave my computer?',
-      a: 'No. There is no account, no telemetry and no update check. WireCraft only contacts the servers your own apps ask for.',
+      a: 'No. There is no account and no telemetry. WireCraft contacts the servers your own apps ask for, and GitHub to look for a new version, which you can switch off.',
       link: 'What is stored, and where',
       page: '/docs/privacy',
     },

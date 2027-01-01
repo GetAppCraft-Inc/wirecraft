@@ -177,7 +177,7 @@ pub fn manual_commands(dir: &str) -> serde_json::Value {
         "windows": [format!("certutil -user -addstore Root \"{crt}\"")],
         "firefox": [format!("certutil -A -d sql:$HOME/.mozilla/firefox/<profile> -t \"C,,\" -n \"{NSS_NICK}\" -i {pem}")],
         "nss": [format!("certutil -A -d sql:$HOME/.pki/nssdb -t \"C,,\" -n \"{NSS_NICK}\" -i {pem}")],
-        "node": [format!("export NODE_EXTRA_CA_CERTS={pem}")],
+        "node": [if cfg!(windows) { format!("setx NODE_EXTRA_CA_CERTS \"{pem}\"") } else { format!("export NODE_EXTRA_CA_CERTS={pem}") }],
     })
 }
 

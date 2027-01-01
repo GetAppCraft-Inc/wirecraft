@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=WireCraft
+Comment=HTTPS debugging proxy
+Exec=wirecraft
+Icon=dev.wirecraft.app
+Terminal=false
+Categories=Development;Network;
+StartupWMClass=dev.wirecraft.app

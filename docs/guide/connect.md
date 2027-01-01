@@ -10,7 +10,7 @@ Most browsers and desktop apps follow the system's proxy setting.
 
 ### Linux
 
-With GNOME or KDE, WireCraft switches it for you: press `Ctrl+K` and choose **Toggle system proxy**, or use the switch in the proxy settings. It is switched off again when WireCraft quits. Addresses under **Bypass** are left out.
+With GNOME or KDE, WireCraft switches it for you: press `Ctrl+K` and choose **Turn the system proxy on or off**, or use the switch in the proxy settings. It is switched off again when WireCraft quits. Hosts that should bypass it are in the same place.
 
 ### Windows
 
@@ -55,14 +55,14 @@ For SOCKS, prefer `socks5h` over `socks5` in programs that offer both. WireCraft
 
 ## Choose what is decrypted
 
-Under **HTTPS interception** in the proxy settings:
+Under **Setup & settings ▸ Decryption**:
 
-- **All hosts** decrypts everything except the hosts under **Never decrypt**.
-- **Only listed hosts** decrypts the hosts you name and passes the rest through untouched.
-- **Off** shows the content of plain HTTP only.
+- **Decrypt everything** leaves out only the hosts under **Never decrypt**.
+- **Only the hosts I list** decrypts the hosts you name and passes the rest through untouched.
+- **Decrypt nothing** shows the content of plain HTTP only.
 
 To leave out a single host, right-click one of its requests and choose **Never decrypt this host**.
 
 ## Another port
 
-Change the port in the proxy settings and choose **Apply & restart proxy**. WireCraft tells you when something else uses it.
+Change the port in the proxy settings and choose **Apply**. WireCraft tells you when something else uses it.

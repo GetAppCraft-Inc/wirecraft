@@ -20,7 +20,7 @@ Each rule has a checkbox. Breakpoints, Map Local, Map Remote, Rewrite and Script
 
 ## Breakpoints
 
-A breakpoint holds the request before it is sent, the response before the app gets it, or both. Edit it in the inspector, then choose **Execute** or **Abort**. `Ctrl+Enter` executes.
+A breakpoint holds the request before it is sent, the response before the app gets it, or both. Edit it in the inspector, then choose **Continue** or **Abort**. `Ctrl+Enter` continues.
 
 The app is waiting meanwhile and may give up.
 
@@ -32,7 +32,7 @@ Answers with a status, headers and body of your choice. The server is never cont
 
 ## Map Remote
 
-Sends the request to another server, for example from production to `http://localhost:3000`. The path is added to the target's path, unless you choose **Replace the path**.
+Sends the request to another server, for example from production to `http://localhost:3000`. The path is added to the target's path, unless you choose **Replace the path instead of adding to it**.
 
 ## Rewrite
 

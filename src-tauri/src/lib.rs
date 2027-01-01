@@ -6,10 +6,6 @@
 //! - `stats`  — `Stats`, once a second
 //! - `proxy`  — `ProxyStatus`, whenever the proxy (re)starts or fails to
 
-mod charles;
-mod har;
-mod settings;
-mod system;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -25,7 +21,8 @@ use tokio::sync::broadcast::error::RecvError;
 use wirecraft_core::store::{Headers, Timing, TlsInfo};
 use wirecraft_core::{CaInfo, CertAuthority, FlowSummary, InterceptConfig, Proxy, ProxyOptions, Store, StoreEvent};
 
-use settings::Settings;
+use wirecraft_backend::settings::Settings;
+use wirecraft_backend::{charles, har, system};
 
 const MAX_FLOWS: usize = 200_000;
 /// Bodies above this are sent to the UI clipped; the full body stays in the store (and in HAR exports).

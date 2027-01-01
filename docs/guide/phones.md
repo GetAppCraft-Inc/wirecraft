@@ -6,11 +6,11 @@ The phone and the computer must be on the same network, and the network must let
 
 ## Let the phone in
 
-Open the certificate step with `Ctrl+K` and **Root certificate setup…**, then the **Android** or **iOS** tab. Choose **Listen on all interfaces**. Without that, only this computer can connect.
+Press `Ctrl+K` and choose **Connect a phone…**, then **Allow other devices**. Without that, only this computer can connect.
 
-> **Everybody on the network can use the proxy then.** Do this on networks you trust, and switch back to **This computer only** in the proxy settings afterwards.
+> **Everybody on the network can use the proxy then.** Do this on networks you trust, and switch **Allow other devices** off again in the proxy settings afterwards.
 
-The tab shows the address and port to enter on the phone, and a QR code for the certificate.
+The page then shows the address and port to enter on the phone, and a QR code for the certificate.
 
 ## Android
 

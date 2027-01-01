@@ -55,7 +55,11 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 
 ## Update
 
-WireCraft doesn't look for updates. Download the newer version and install it over the old one. Your settings, sessions and root certificate stay.
+WireCraft looks for a new version every six hours and downloads it. When it is ready, **Restart to update** appears in the toolbar. Your settings, sessions and root certificate stay; captured requests are lost unless you save them as a session first.
+
+This works for the Windows setup program, the AppImage and the macOS app. With a `.deb`, `.rpm` or `.msi`, WireCraft only tells you about the new version. Download it and install it over the old one.
+
+To switch this off, open **Setup & settings ▸ Updates**.
 
 ## Remove
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/app-icon/hicolor/256x256/apps/dev.wirecraft.app.png" width="128" height="128" alt="WireCraft icon: an engraved octopus gripping a wire, on a periwinkle tile">
+  <img src="assets/app-icon/hicolor/256x256/apps/dev.wirecraft.app.png" width="128" height="128" alt="WireCraft icon: an engraved owl on a branch, on a periwinkle tile">
 </p>
 
 <h1 align="center">WireCraft</h1>
@@ -33,8 +33,8 @@
 <br>
 
 <p align="center">
-  <img src="docs/images/shot-1-hero.png" alt="WireCraft in its dark theme: the sources sidebar grouping traffic by app (curl, Python, wget) and host, a table of 24 requests to api.github.com, jsonplaceholder, httpbin and a GraphQL API with status, type, size and timing columns, a paused request at a breakpoint, and the inspector showing the request headers and the pretty-printed JSON response of the tauri-apps/tauri repository" width="100%">
-  <br><sub><b>The workspace</b>: traffic grouped by app and host, the request table and the inspector · real requests from curl, Python and wget</sub>
+  <img src="docs/images/shot-1-hero.png" alt="WireCraft in its dark theme: sources grouped by app and host, a table of 21 requests with status, type, size and duration, the last one paused at a breakpoint, and the inspector with the request headers and the formatted JSON response" width="100%">
+  <br><sub><b>The workspace</b>: traffic grouped by app and host, the request table and the inspector · sample traffic</sub>
 </p>
 
 <br>
@@ -67,32 +67,32 @@
 <table>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-2-scripts.png" alt="The Scripts tab of the rules sheet: two scripts, Trace + debug flag and Mock login, the first selected with its URL matcher for jsonplaceholder.typicode.com, Run onRequest and Run onResponse toggles, a 1000 ms timeout, a green check saying it defines onRequest and onResponse, and the JavaScript code that adds a trace header and a _debug field to JSON responses" width="100%">
+  <img src="docs/images/shot-2-scripts.png" alt="The Scripts tab of the rules panel: a script with its URL pattern, switches for onRequest and onResponse, a time limit, a check that it defines both, and the JavaScript code" width="100%">
   <p align="center"><sub><b>Scripts</b>: sandboxed JavaScript on matching requests and responses, checked as you type</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-3-grpc.png" alt="A gRPC call to demo.Greeter/SayHello answered by a Map Local rule: the inspector's Protobuf view decodes the message without a schema, showing field 1 as varint 150, field 2 as the string testing, field 3 as a nested message with a sint of -2 and a double of 1.5, and field 4 as bytes" width="100%">
+  <img src="docs/images/shot-3-grpc.png" alt="A gRPC call to demo.Greeter/SayHello: the response is shown as numbered fields, a varint, a string, a nested message and bytes" width="100%">
   <p align="center"><sub><b>gRPC and protobuf</b>: frames, compression and fields decoded without a .proto file</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-4-breakpoint.png" alt="A POST to httpbin.org/anything/orders/1042 held at a request breakpoint: the inspector shows Paused at request breakpoint with Abort and Execute buttons, and editable method, URL, headers (including an x-env: staging header added by a Rewrite rule) and the JSON order body" width="100%">
-  <p align="center"><sub><b>Breakpoints</b>: hold a request or response, edit it, then execute or abort</sub></p>
+  <img src="docs/images/shot-4-breakpoint.png" alt="A POST request held at a breakpoint: the inspector has its URL, headers and JSON body open for editing, and the buttons Abort and Continue" width="100%">
+  <p align="center"><sub><b>Breakpoints</b>: hold a request or response, edit it, then continue or abort</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-5-diff.png" alt="The Compare view of two POST requests to jsonplaceholder.typicode.com/posts: five different response headers side by side, and a line diff of the JSON bodies with removed lines in red and added lines in green, including the _debug field injected by a script" width="100%">
+  <img src="docs/images/shot-5-diff.png" alt="Two JSON responses compared line by line, with removed lines in red and added lines in green" width="100%">
   <p align="center"><sub><b>Compare</b>: headers and bodies of two exchanges, line by line</sub></p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-6-light.png" alt="The light theme with a GraphQL request to countries.trevorblades.com selected; the response shows New Zealand's capital Wellington, currency NZD and its languages" width="100%">
+  <img src="docs/images/shot-6-light.png" alt="The same window in the light theme, with a 404 response selected" width="100%">
   <p align="center"><sub><b>Light theme</b>: every screen in both themes</sub></p>
 </td>
 <td width="50%" valign="top">
-  <img src="docs/images/shot-7-onboarding-ca.png" alt="Onboarding step one, Install the WireCraft root certificate: tabs for macOS, Windows, Linux, Firefox, Android and iOS, a detected-distribution install with pkexec, the equivalent trust anchor command, a Verify step, the certificate's details and a trust status list for p11-kit, Chrome's NSS database, Firefox, Java and Node.js" width="100%">
-  <p align="center"><sub><b>Onboarding</b>: trust the root certificate on every platform, and check it worked</sub></p>
+  <img src="docs/images/shot-7-onboarding-ca.png" alt="The welcome guide: the proxy is running, install the certificate, and point your programs at the proxy" width="100%">
+  <p align="center"><sub><b>Onboarding</b>: three steps from the first start to readable HTTPS</sub></p>
 </td>
 </tr>
 </table>
@@ -107,7 +107,7 @@
     </td>
     <td width="50%" valign="top">
       <h3>Inspect</h3>
-      Headers, query, cookies, bodies (pretty, raw, JSON tree, hex, image and HTML preview), auth with JWT decoding, timing and TLS details. A filter language (<code>status:5xx host:*.api.com method:POST body:"error"</code>) with autocomplete, saved filters and quick chips for XHR, JS, CSS, images, media, WebSocket, gRPC, GraphQL and errors; full-text search through bodies.
+      Headers, query, cookies, bodies (pretty, raw, hex and images), auth with JWT decoding, timing and TLS details. A filter language (<code>status:5xx host:*.api.com method:POST body:"error"</code>) with autocomplete, saved filters and quick chips for XHR, JS, CSS, images, media, WebSocket, gRPC, GraphQL and errors; full-text search through bodies.
     </td>
   </tr>
   <tr>
@@ -147,7 +147,7 @@ Handlers may be `async`. `context.state` persists between runs, and `console.log
 ## Under the hood
 
 - **Rust core** (`crates/wirecraft-core`): the proxy on hyper and rustls, the certificate authority (ECDSA P-256 via rcgen), the flow store, the rules engine, the WebSocket parser, the gRPC decoder and the QuickJS script runtime.
-- **Desktop app** (`src-tauri`, `src`): Tauri 2 with a Svelte 5 interface. The design system (colours, type, spacing, icons) is generated from the design source in [`design/`](design).
+- **Desktop app** (`crates/wirecraft-gpui`): drawn on the graphics card with [GPUI](https://www.gpui.rs), the interface framework of the Zed editor. No web view. The earlier Tauri interface is still in `src-tauri` and `src`.
 - **Streaming first:** bodies stream straight through to the client while a capped copy is kept for inspection; only rules that need the whole body (response rewrites, breakpoints, response scripts) buffer it, up to 32 MB.
 - **System integration:** installs the root certificate into the OS trust store (p11-kit, update-ca-certificates, macOS keychain, Windows) and NSS databases for Chrome and Firefox, and switches the GNOME or KDE system proxy on and off, restoring it when WireCraft quits.
 - **Headless:** `cargo run -p wirecraft-core --example headless -- 127.0.0.1:9090` runs the proxy without a window and prints each exchange; `WIRECRAFT_RULES=rules.json` loads rules.
@@ -159,14 +159,11 @@ Download an installer for Linux (AppImage, `.deb`, `.rpm`), macOS or Windows fro
 ```sh
 git clone https://github.com/GetAppCraft-Inc/wirecraft
 cd wirecraft
-npm ci
-npx tauri dev            # the desktop app, with hot reload
-npx tauri build          # installers in target/release/bundle/
-cargo test --workspace   # the test suite
-cargo xtask ci           # clippy, tests, svelte-check and the frontend build, as CI runs them
+cargo run -p wirecraft   # the desktop app
+cargo test               # the test suite
 ```
 
-On Linux you need the WebKitGTK development packages (`libwebkit2gtk-4.1-dev` on Debian and Ubuntu, `webkit2gtk-4.1` on Arch and Fedora). If the window stays blank under Wayland, start it with `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+What each system needs to build it, and how to make installers, is in the [build guide](docs/guide/build.md).
 
 The first launch walks you through trusting the root certificate and choosing a port (9090 by default). Point an app at `http://127.0.0.1:9090` (or `socks5h://127.0.0.1:9090`), or let WireCraft set the system proxy:
 
@@ -186,7 +183,7 @@ The [website](https://getappcraft-inc.github.io/wirecraft/) is in [`site/`](site
 
 ## Privacy
 
-WireCraft has no account, no telemetry and no update check. It only contacts the servers your own apps ask it to reach. The root CA's private key is generated on your machine, stays in WireCraft's data folder (`~/.local/share/wirecraft/ca` on Linux) and is never uploaded; anyone holding it could intercept traffic from devices that trust it, so regenerate it (Onboarding ▸ Root certificate ▸ Regenerate) if it might have leaked, and remove the certificate from devices you no longer debug.
+WireCraft has no account and no telemetry. It contacts the servers your own apps ask it to reach, and asks GitHub every six hours for a new version (**Setup & settings ▸ Updates** switches that off). The root CA's private key is generated on your machine, stays in WireCraft's data folder (`~/.local/share/wirecraft/ca` on Linux) and is never uploaded; anyone holding it could intercept traffic from devices that trust it, so regenerate it (Setup & settings ▸ Certificate ▸ Create a new root certificate) if it might have leaked, and remove the certificate from devices you no longer debug.
 
 ---
 
